@@ -10,7 +10,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 
 | Scherm | Adres | Wat het aanroept |
 |---|---|---|
-| Zoeken | `#zoek=tempels Elst` | zeven Elastic-services tegelijk: Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
+| Zoeken | `#zoek=tempels Elst` | acht bronnen tegelijk (zeven Elastic-services en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt, kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
@@ -61,6 +61,70 @@ Een bron die echt niets heeft, geeft zo ook niets (eerste poging met "minstens 2
 | 4 | samenvoegen: zelfde catalogusnummer, of zelfde titel en jaar, is één regel ("staat ook in: Bibliotheek"); alles op volgorde van tijd |
 
 Getest: De Groote Scheere (geen rijksmonument: 13 objecten, 6 zaaknummers; het rapport uit 2015 is gevonden via naam, via zaaknummer 2381824100 én binnen 500 m, en staat ook in de bibliotheek; DANS-knop) en Grote Kerk Elst (39 objecten, 3 monumentnummers, 54 onderdelen uit 7 bronnen). De andere voorbeeldlinks op de dossierpagina zijn nog niet nagelopen. De beeldbank koppelt alleen op monumentnummer; op naam kan zodra de Elastic-service Afbeeldingen draait.
+
+## Zoeken op nummer: nummer, in de buurt, naam (2 december)
+
+Een zoekvraag van alleen cijfers is een nummer, geen tekst (anders vindt "1234" elk huisnummer en perceel 1234).
+De pagina zoekt eerst het rijksmonument met dat nummer op in de kennisregistratie. Daarna volgt elke bron dezelfde
+keten (`zoekSoepel` in `zoek.js`, de nummer-tak):
+
+1. **Op nummer**, in de nummervelden van de bron (`nummers` in `bronnen.js`): rijksmonumentnummer, zaaknummer,
+   AKB-nummer, catalogusnummer, waarnemingsnummer.
+2. **In de buurt**: een bron met een ligging (`geo: true`: AKB, BoneInfo, RADAR) zoekt wat binnen 250 m van het
+   monument ligt.
+3. **Op naam**: de naam en plaats van het monument. Alleen een echte naam telt; bij een monument met alleen een adres
+   wordt niet op naam gezocht. Voor de vijftien voorbeelden geldt de zoekvraag `rk` uit `voorbeelden.json`.
+
+In de kolom staat welke stap de treffers gaf. Gemeten: 11872 (Nieuwe Kerk Delft) geeft Rijkscollectie 13 op naam en
+BoneInfo 1 binnen 250 m; 13417 (Grote Kerk Dordrecht) geeft Rijkscollectie 7 op naam, AKB 4 binnen 250 m en 8
+muurschilderingen op nummer. Bekend punt: de AKB op naam geeft bij Delft 218 treffers met ruis.
+
+## Gebieden: welke monumenten liggen in een gezicht of werelderfgoed (`gebied.js`, 2 december)
+
+De 472 beschermde stads- en dorpsgezichten en de 18 zones van het werelderfgoed staan als object met een vlak in de
+kennisregistratie (Elastic-service Erfgoed-ceo). Zelfde aanpak als de doorzoeker (`C:\AI\elastic-ceo`,
+`?binnen=gezicht:1325`).
+
+- **Herkennen.** `stadsgezicht Dordrecht`, `monumenten in werelderfgoed Beemster`, `bufferzone Waterlinies`, of de
+  code `gezicht:1496`, `werelderfgoed:899`, `bufferzone:759`. Een los woord "gezicht" telt alleen vooraan of na "in"
+  of "beschermd" ("Gezicht op Delft" is een schilderij). Onder het zoekveld staat een keuzelijst met alle gebieden.
+  Past de naam bij meer gebieden, dan kiest de pagina de best passende en toont de andere als keuze.
+- **Wat ligt erin.** De pagina haalt het vlak op en telt de rijksmonumenten erin (`geo_shape within`, op de eigen en de
+  geleende geometrie). Daarna per bron:
+  - bron met een ligging (kennisregistratie, AKB, BoneInfo, RADAR): wat in het vlak ligt;
+  - bron met rijksmonumentnummers (bibliotheek, Monumenten in Nederland, muurschilderingen): wat hoort bij de
+    rijksmonumenten in het vlak (een `terms`-vraag, of `VALUES` in SPARQL, met alle nummers);
+  - anders (Rijkscollectie): op de naam van het gebied.
+- **Kaart.** Het vlak, en alle rijksmonumenten erin als punt (tot 1.500), elk met een link naar het overzicht.
+- **Overzicht van een monument.** Onder de kop staat "Ligt in: beschermd gezicht …", met een link naar alles wat daar
+  nog meer in ligt (`ligtIn`, een punt-in-vlakvraag).
+- Een treffer in de kennisregistratie die zelf een gezicht of werelderfgoed is, heeft de knop "Toon wat erin ligt".
+
+Gemeten: gezicht Dordrecht 806 rijksmonumenten (0,5 s), 26 rapporten, 123 boeken en artikelen, 12
+muurschilderingen; werelderfgoed De Beemster 92; de grachtengordel van Amsterdam 3.352. De volledige lijst staat in de
+doorzoeker; de link staat in het vak boven de kolommen.
+
+## Muurschilderingen (`muur.js`, 2 december)
+
+De dataset `rce/Muurschilderingen` (muurschilderingendatabase.nl als linked data: 2.868 schilderingen in 659 gebouwen,
+waarvan 583 met een rijksmonumentnummer) heeft geen Elastic-service. De pagina vraagt hem live met SPARQL (Speedy):
+
+- **Zoekkolom**: alle woorden in titel, gebouw of plaats (`CONTAINS`); een getal is het rijksmonumentnummer van het
+  gebouw; bij "gemeente …" een van de namen; bij een gebied de rijksmonumentnummers in het vlak.
+- **Overzicht van een monument**: het blok Muurschilderingen, via het rijksmonumentnummer.
+- Altijd binnen één graph (`…/graphs/muurschilderingen-latest-graph`): zonder die beperking telt elke schildering
+  dubbel en liep een vraag met veel OPTIONAL's vast (504 na 57 s). Met de graph: 0,1 tot 0,4 s.
+- Bij zoeken op nummers moet `ceo:rijksmonumentnummer` een verplicht patroon zijn: met alleen een OPTIONAL past een
+  gebouw zonder nummer bij elke waarde uit `VALUES` (dat gaf 647 treffers in plaats van 8).
+- Nog niet: miniaturen. De linked data bevat alleen de media-URI; de adressen van de beelden staan in de Omeka-API van
+  muurschilderingendatabase.nl, en die staat geen aanroep vanuit de browser toe (geen CORS). Dat vraagt een proxyroute.
+- Een eigen Elastic-service (zoals bij de bibliotheek) geeft soepel zoeken en zoeken in de beschrijving en iconografie.
+
+## Beelden zonder monumentnummer
+
+Het blok Beeldbank op het overzicht koppelt op rijksmonumentnummer (SPARQL). Zoeken op adres is nagemeten en helpt
+niet: bij Lange Geldersekade 2 in Dordrecht hebben alle 1.258 beelden het monumentnummer al, en de vraag duurt 7 s.
+Beelden zonder nummer zijn alleen op naam of plaats te vinden; dat kan zodra de Elastic-service Afbeeldingen draait.
 
 ## Rijkscollectie via de proxy (`/api/rk`)
 

@@ -1,3 +1,4 @@
+import { BRON_MUUR } from './muur.js';
 // De Elastic-services in de LDV die de demo tegelijk doorzoekt, met per bron hoe een treffer eruitziet.
 // Veldnamen zijn property-IRI's met een spatie in plaats van elke punt (zo maakt TriplyDB ze).
 
@@ -50,7 +51,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'akb', nummers: ['rijksmonumentnummer', 'zaakidentificatie', 'akbNummer', 'onderzoeksmeldingnummer', 'archisnummer'].map(k => `${ns('akb-elastic')}${k}`), naam: 'Archeologische rapporten', dienst: 'AKB', pad: 'akb/akb-elastic/services/AKB', kleur: '#d35400',
+    key: 'akb', geo: true, nummers: ['rijksmonumentnummer', 'zaakidentificatie', 'akbNummer', 'onderzoeksmeldingnummer', 'archisnummer'].map(k => `${ns('akb-elastic')}${k}`), naam: 'Archeologische rapporten', dienst: 'AKB', pad: 'akb/akb-elastic/services/AKB', kleur: '#d35400',
     uitleg: '46.449 rapporten met herkende begrippen (akb/akb)',
     kaart(src) {
       const p = ns('akb-elastic');
@@ -74,7 +75,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'bone', nummers: ['waarnemingsnummer'].map(k => `${ns('boneinfo-elastic')}${k}`), naam: 'Dierresten', dienst: 'Boneinfo', pad: 'archeozoologie/boneinfo-elastic/services/Boneinfo', kleur: '#7f8c8d',
+    key: 'bone', geo: true, nummers: ['waarnemingsnummer'].map(k => `${ns('boneinfo-elastic')}${k}`), naam: 'Dierresten', dienst: 'Boneinfo', pad: 'archeozoologie/boneinfo-elastic/services/Boneinfo', kleur: '#7f8c8d',
     uitleg: 'archeozoologie (BoneInfo)',
     kaart(src) {
       const p = ns('boneinfo-elastic');
@@ -85,7 +86,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'radar', nummers: ['waarnemingsnummer'].map(k => `${ns('radar-elastic')}${k}`), naam: 'Plantenresten', dienst: 'Radar', pad: 'archeobotanie/radar-elastic/services/Radar', kleur: '#27ae60',
+    key: 'radar', geo: true, nummers: ['waarnemingsnummer'].map(k => `${ns('radar-elastic')}${k}`), naam: 'Plantenresten', dienst: 'Radar', pad: 'archeobotanie/radar-elastic/services/Radar', kleur: '#27ae60',
     uitleg: 'archeobotanie (RADAR)',
     kaart(src) {
       const p = ns('radar-elastic');
@@ -119,6 +120,9 @@ BRONNEN.push({
     };
   },
 });
+
+// Muurschilderingen: geen Elastic-service, de pagina zoekt met SPARQL (muur.js).
+BRONNEN.push(BRON_MUUR);
 
 // Bronnen die nog niet als Elastic-service draaien: ze staan wel op het scherm, met de reden.
 export const NOG_NIET = [
