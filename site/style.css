@@ -242,3 +242,5 @@ a.naar-object:hover { background: #0e2f52; }
 a.chip { display: inline-block; padding: 2px 9px; border: 1px solid var(--lijn); border-radius: 12px; background: #f1f7ec; text-decoration: none; }
 a.chip:hover { text-decoration: underline; }
 .ligt-in { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.functies { margin: 8px 0; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+a.chip.aan { background: #39870c; color: #fff; border-color: #39870c; }

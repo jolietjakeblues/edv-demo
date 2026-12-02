@@ -11,7 +11,7 @@ import { toonStatus, toonKwaliteit } from './status.js';
 import { openDans } from './dans.js';
 import { zoekSoepel } from './zoek.js';
 import { toonDossier } from './dossier.js';
-import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, monumentenOpKaart, zoekInGebied, ligtIn, gebiedVanTreffer } from './gebied.js';
+import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, monumentenOpKaart, zoekInGebied, ligtIn, gebiedVanTreffer, functiesIn } from './gebied.js';
 import { muurschilderingen, BRON_MUUR } from './muur.js';
 
 // Knop bij een rapport met een DANS-DOI: opent de PDF via de proxy, op de pagina met het zoekwoord.
@@ -177,7 +177,7 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
   const vraag = set ? set.namen.map(n => `"${n}"`).join(' OR ') : q;
   (async () => {
     // Drie wegen: een gebied (wat ligt erin), een bron met een eigen zoekfunctie (muurschilderingen: SPARQL), of Elastic in trappen.
-    const { d, trap, nr = 0, melding } = gebied ? await zoekInGebied(bron, gebied.g, gebied.mon)
+    const { d, trap, nr = 0, melding } = gebied ? await zoekInGebied(bron, gebied.g, gebied.mon, gebied.functie)
       : bron.zoek ? await bron.zoek(q, { namen: set?.namen, naamBijNummer })
       : await zoekSoepel(bron, vraag, { naamBijNummer, puntBijNummer });
     if (melding) kolom.querySelector('header').append(el('p', 'trap nummer', melding));
@@ -187,9 +187,20 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
     const extra = bron.aanvullen && d.hits.hits.length ? await bron.aanvullen(d.hits.hits, elastic).catch(() => new Map()) : undefined;
     ul.replaceChildren();
     if (!d.hits.hits.length) ul.append(el('li', 'leeg', 'geen treffers'));
+    // Hetzelfde rapport staat soms twee keer in de AKB: een record uit de catalogus en een uit DANS (met de DOI).
+    // Zelfde jaar en titel (zonder hoofdletters en leestekens) = één kaart, met de DANS-knop.
+    const gezien = new Map();
     for (const h of d.hits.hits) {
       const k = bron.kaart(h._source, extra);
+      const dubbel = bron.key === 'akb' && k.titel ? `${eerste(h._source, 'https://linkeddata cultureelerfgoed nl/def/akb-elastic#jaar') ?? ''}|${k.titel.toLowerCase().replace(/[^a-z0-9]+/g, '')}` : null;
+      if (dubbel && gezien.has(dubbel)) {
+        const eerder = gezien.get(dubbel);
+        if (k.doi && !eerder.doi) { eerder.doi = k.doi; const dk2 = dansKnop(k, set || gebied ? '' : q); if (dk2) eerder.li.append(dk2); }
+        eerder.li.append(el('div', 'bronregel', 'Staat twee keer in de AKB (catalogus en DANS); samengevoegd.'));
+        continue;
+      }
       const li = el('li', 'kaartje');
+      if (dubbel) gezien.set(dubbel, { li, doi: k.doi });
       if (k.beeld) { const img = el('img', 'duim'); img.src = k.beeld; img.alt = ''; img.loading = 'lazy'; li.append(img); }
       li.append(el('h3', null, link(k.link, kort(k.titel ?? h._id, 140))));
       if (k.sub) li.append(el('div', 'sub', k.sub));
@@ -248,7 +259,7 @@ function toonZoek(q) {
     const tekst = el('a', null, `zoek “${q}” als gewone tekst`); tekst.href = `#zoek=${encodeURIComponent(`"${q.replace(/"/g, '')}"`)}`;
     const chip = g => { const a = el('a', 'chip', `${g.naam} (${g.label})`); a.href = `#zoek=${g.code}`; return a; };
     (async () => {
-      const { gekozen, andere } = kiesGebied(gv, await gebiedenLijst());
+      const { gekozen, andere, functie } = kiesGebied(gv, await gebiedenLijst());
       if (!gekozen) {
         info.replaceChildren(el('h2', null, 'Welk gebied bedoel je?'),
           el('p', null, gv.naam ? `Geen gezicht of werelderfgoed gevonden met “${gv.naam}”. ` : 'Kies een gebied; dan zoekt de pagina wat erin ligt. ', gv.code ? '' : tekst),
@@ -258,25 +269,35 @@ function toonZoek(q) {
       }
       if (kg) kg.value = gekozen.code;
       const g = await laadGebied(gekozen);
+      // Het gebied onder de monumenten, en niet klikbaar: anders vangt het vlak de klik op een monument af.
+      if (!map.getPane('gebied')) map.createPane('gebied').style.zIndex = 350;
       const vlak = geometryFor({ [WKT]: [g.wkt] });
-      if (vlak) tekenGeometrie(laag, vlak, '#39870c', `<strong>${esc(g.naam)}</strong><br>${esc(g.label)}`);
-      const mon = await monumentenIn(g);
+      if (vlak) L.polygon(vlak.polygons, { pane: 'gebied', interactive: false, color: '#39870c', weight: 2, fillOpacity: 0.08 }).addTo(laag);
+      const [mon, functies] = await Promise.all([monumentenIn(g, functie), functiesIn(g).catch(() => [])]);
+      const totaal = functies.reduce((t, f) => t + f.n, 0);
+      // Wat voor monumenten: per hoofdfunctie een knop; de gekozen functie filtert alle bronnen.
+      const fKnop = f => { const a = el('a', `chip${functie?.exact && functie.label === f.label ? ' aan' : ''}`, `${f.label} ${nl(f.n)}`); a.href = `#zoek=${encodeURIComponent(`${g.code} functie:${f.label}`)}`; return a; };
+      const alle = el('a', `chip${functie ? '' : ' aan'}`, `alle ${nl(totaal || mon.totaal)}`); alle.href = `#zoek=${g.code}`;
+      const kop = functie
+        ? el('p', null, el('strong', null, `In dit gebied liggen ${nl(mon.totaal)} rijksmonumenten met hoofdfunctie “${functie.label}”. `), 'Alle bronnen tonen wat bij die monumenten hoort.')
+        : el('p', null, el('strong', null, `In dit gebied liggen ${nl(mon.totaal)} rijksmonumenten. `), 'De pagina haalt het vlak van het gebied uit de kennisregistratie en vraagt elke bron wat erin ligt. Een bron zonder ligging zoekt via de rijksmonumentnummers in het gebied, en anders op de naam.');
       info.replaceChildren(
         el('h2', null, `${g.label[0].toUpperCase()}${g.label.slice(1)}: ${g.naam}`),
-        el('p', null, el('strong', null, `In dit gebied liggen ${nl(mon.totaal)} rijksmonumenten. `),
-          'De pagina haalt het vlak van het gebied uit de kennisregistratie en vraagt elke bron wat erin ligt. Een bron zonder ligging zoekt via de rijksmonumentnummers in het gebied, en anders op de naam.'),
+        kop,
+        functies.length ? el('div', 'functies', el('strong', null, 'Wat voor monumenten (hoofdfunctie): '), alle, functies.slice(0, 14).map(fKnop),
+          functies.length > 14 ? el('span', 'bronregel', ` en nog ${functies.length - 14} andere functies`) : '') : '',
         andere.length ? el('p', 'chips', 'Ook: ', andere.slice(0, 8).map(chip)) : '',
-        el('p', 'bronregel', link(g.uri, 'Het gebied in de LDV'), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `Alle ${nl(mon.totaal)} monumenten als lijst in de doorzoeker`), gv.code ? '' : [' · ', tekst]));
-      zoek(null, '', null, { g, mon });
-      // Alle rijksmonumenten in het gebied als punt op de kaart (tot 1.500).
-      monumentenOpKaart(g).then(d => {
+        el('p', 'bronregel', 'Functie: de hoofdfunctie uit de kennisregistratie (formeel standpunt van de RCE). ', link(g.uri, 'Het gebied in de LDV'), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `de lijst in de doorzoeker`), gv.code ? '' : [' · ', tekst]));
+      zoek(null, '', null, { g, mon, functie });
+      // De rijksmonumenten in het gebied (met de gekozen functie) als punt op de kaart, tot 1.500.
+      monumentenOpKaart(g, functie).then(d => {
         const canvas = L.canvas({ padding: 0.5 }), punten = L.layerGroup().addTo(map);
         const C = k => `https://linkeddata cultureelerfgoed nl/def/ceo-elastic#${k}`;
         for (const h of d.hits.hits) {
           const pg = geometryFor(h._source); if (!pg) continue;
           const rm = eerste(h._source, C('rijksmonumentnummer'));
-          L.circleMarker([pg.point.lat, pg.point.lon], { renderer: canvas, radius: 4, color: '#fff', weight: 1, fillColor: '#c0392b', fillOpacity: 0.9 })
-            .bindPopup(`<strong>${esc(eerste(h._source, C('naam')) ?? eerste(h._source, C('volledigAdres')) ?? `Rijksmonument ${rm}`)}</strong><br>rijksmonument ${esc(rm)}<br><a href="#rm=${esc(rm)}">Bekijk overzicht →</a>`).addTo(punten);
+          L.circleMarker([pg.point.lat, pg.point.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 1, fillColor: '#c0392b', fillOpacity: 0.9 })
+            .bindPopup(`<strong>${esc(eerste(h._source, C('naam')) ?? eerste(h._source, C('volledigAdres')) ?? `Rijksmonument ${rm}`)}</strong><br>${esc(eerste(h._source, C('hoofdfunctie')) ?? '')} · rijksmonument ${esc(rm)}<br><a href="#rm=${esc(rm)}">Bekijk overzicht →</a>`).addTo(punten);
         }
       }).catch(() => {});
     })().catch(e => { info.replaceChildren(el('p', 'foutmelding', `Gebied: ${e.message}`)); });
@@ -378,7 +399,7 @@ async function toonObject(rm) {
   tijdschuif(map);
 
   const lat = punt?.point.lat, lon = punt?.point.lon;
-  blokBeeldbank(rm);
+  blokBeeldbank(rm, r0.naam, uniek('plaats')[0]);
   blokRijkscollectie(rm, r0.naam, uniek('plaats')[0]);
   blokMuur(rm);
   // In welk beschermd gezicht of werelderfgoed ligt het monument? Eén klik naar alles wat daar nog meer in ligt.
@@ -503,8 +524,34 @@ async function toonVondst(id, wn) {
   omgeving(map, geom.point.lat, geom.point.lon);
 }
 
-async function blokBeeldbank(rm) {
+async function blokBeeldbank(rm, naam, plaats) {
   const b = blok('Beeldbank', 'SPARQL op rce/afbeeldingen, via het rijksmonumentnummer (foto’s, tekeningen, prenten)');
+  // Daarnaast: beelden met de naam van het monument in dezelfde plaats, maar zonder dit monumentnummer (zoekdienst Afbeeldingen).
+  const zonder = el('div', 'zonder-nummer');
+  b.b.append(zonder);
+  if (naam && plaats && naam.toLowerCase() !== plaats.toLowerCase()) {
+    const F = k => `https://linkeddata cultureelerfgoed nl/def/afbeeldingen-elastic#${k}`;
+    const beeld = BRONNEN.find(x => x.key === 'beeld');
+    elastic(`Beeldbank: “${naam}” in ${plaats}, zonder monumentnummer ${rm}`, beeld.pad, {
+      size: 8, track_total_hits: true,
+      query: { bool: {
+        must: [{ multi_match: { query: naam, type: 'phrase', fields: [F('titel'), F('omschrijving')] } }],
+        filter: [{ bool: { should: [F('woonplaats'), F('plaats')].map(f => ({ match_phrase: { [f]: plaats } })), minimum_should_match: 1 } }],
+        must_not: [{ term: { [F('rijksmonumentnummer')]: String(rm) } }],
+      } },
+    }).then(d => {
+      if (!d.hits.total.value) return;
+      const fotos = el('div', 'fotos');
+      for (const h of d.hits.hits) {
+        const k = beeld.kaart(h._source);
+        if (!k.beeld) continue;
+        const img = el('img'); img.src = k.beeld; img.alt = k.titel ?? ''; img.loading = 'lazy';
+        fotos.append(el('figure', null, link(k.link, img), el('figcaption', null, kort(k.sub, 80))));
+      }
+      zonder.replaceChildren(el('h3', null, `Ook in de beeldbank, zonder dit monumentnummer: ${nl(d.hits.total.value)}`),
+        el('p', 'bronregel', `Beelden met “${naam}” in titel of omschrijving, in ${plaats}, die niet aan rijksmonument ${rm} hangen (zoekdienst Afbeeldingen). Controleer zelf of ze over dit monument gaan.`), fotos);
+    }).catch(() => {});
+  }
   const pad = `?id sdo:propertyID "rijksmonumentnummer" ; sdo:value "${rm}" . ?m sdo:identifier ?id . ?w sdo:about ?m .`;
   try {
     const [[telling], rijen] = await Promise.all([
@@ -852,7 +899,8 @@ async function toonSchaal() {
     vak.append(el('div', 'telling', getal, el('div', 'wat', wat), el('div', 'waar', waar)));
     belofte.then(n => { getal.textContent = nl(n); }).catch(() => { getal.textContent = '—'; });
   };
-  for (const bron of BRONNEN) telling(`${bron.naam}`, `Elastic ${bron.dienst}`, elastic(`${bron.naam}: totaal`, bron.pad, { size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}) }).then(d => d.hits.total.value));
+  for (const bron of BRONNEN.filter(b => b.pad)) telling(`${bron.naam}`, `Elastic ${bron.dienst}`, elastic(`${bron.naam}: totaal`, bron.pad, { size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}) }).then(d => d.hits.total.value));
+  telling('muurschilderingen', 'SPARQL rce/Muurschilderingen', sparql('Telling muurschilderingen', 'rce/Muurschilderingen', 'PREFIX schema: <https://schema.org/>\nSELECT (COUNT(?p) AS ?n) WHERE { GRAPH <https://linkeddata.cultureelerfgoed.nl/rce/Muurschilderingen/graphs/muurschilderingen-latest-graph> { ?p a schema:Painting } }').then(r => r[0].n));
   telling('rijksmonumenten in de kennisregistratie', 'SPARQL rce/cho', sparql('Telling rijksmonumenten', 'rce/cho', `${CEO}SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { ?s a ceo:Rijksmonument }`).then(r => r[0].n));
   telling('zaakkoppelingen (ceo:heeftZaak)', 'SPARQL rce/cho', sparql('Telling zaakkoppelingen', 'rce/cho', `${CEO}SELECT (COUNT(*) AS ?n) WHERE { ?s ceo:heeftZaak ?z }`).then(r => r[0].n));
   telling('kaartlagen bij de RCE-geodiensten, zonder test- en bewerkingslagen', 'inventaris van 23 november (lagen.json)', fetch('lagen.json').then(r => r.json()).then(l => l.length));

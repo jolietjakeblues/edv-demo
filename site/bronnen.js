@@ -121,13 +121,31 @@ BRONNEN.push({
   },
 });
 
+// Beeldbank: foto's, bouwtekeningen, prenten, minuutplans en aanwijzende tafels (rce/afbeeldingen, zes graphs).
+// Geen ligging in de projectie: zoeken op woorden en nummers; een gebied gaat via de rijksmonumentnummers.
+BRONNEN.push({
+  key: 'beeld', naam: 'Beeldbank', dienst: 'Afbeeldingen', pad: 'rce/afbeeldingen-elastic/services/Afbeeldingen', kleur: '#2c3e50', nieuw: true,
+  nummers: ['rijksmonumentnummer', 'inventarisnummer'].map(k => `${ns('afbeeldingen-elastic')}${k}`),
+  uitleg: '776.512 foto’s, tekeningen, prenten en kadasterkaarten (rce/afbeeldingen)',
+  // Foto's eerst: een aanwijzende tafel of minuutplan heeft een code als titel (OAT05109A010) en zegt de zaal weinig.
+  voorkeur: { term: { [`${ns('afbeeldingen-elastic')}soort.keyword`]: 'foto' } },
+  kaart(src) {
+    const p = ns('afbeeldingen-elastic');
+    const waar = [eerste(src, `${p}adres`), eerste(src, `${p}woonplaats`) ?? eerste(src, `${p}plaats`)].filter(Boolean).join(', ');
+    return {
+      titel: eerste(src, `${p}titel`) ?? eerste(src, `${p}soort`) ?? 'beeld',
+      sub: [eerste(src, `${p}soort`), eerste(src, `${p}datum`), eerste(src, `${p}maker`), waar].filter(Boolean).join(' · '),
+      tekst: eerste(src, `${p}omschrijving`), link: eerste(src, `${p}url`), beeld: eerste(src, `${p}thumbnail`),
+      rm: eerste(src, `${p}rijksmonumentnummer`),
+    };
+  },
+});
+
 // Muurschilderingen: geen Elastic-service, de pagina zoekt met SPARQL (muur.js).
 BRONNEN.push(BRON_MUUR);
 
-// Bronnen die nog niet als Elastic-service draaien: ze staan wel op het scherm, met de reden.
-export const NOG_NIET = [
-  { naam: 'Beeldbank', reden: 'Elastic-service volgt na de beeldbankoogst; foto’s staan wel op het objectscherm (SPARQL op rce/afbeeldingen).' },
-];
+// Bronnen die nog niet als zoekbron draaien: ze staan wel op het scherm, met de reden. Nu geen.
+export const NOG_NIET = [];
 
 export const WKT = 'http://www opengis net/ont/geosparql#asWKT';
 export { kort, eerste, get, list };

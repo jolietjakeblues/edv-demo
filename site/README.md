@@ -10,7 +10,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 
 | Scherm | Adres | Wat het aanroept |
 |---|---|---|
-| Zoeken | `#zoek=tempels Elst` | acht bronnen tegelijk (zeven Elastic-services en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
+| Zoeken | `#zoek=tempels Elst` | negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt, kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
@@ -95,7 +95,14 @@ kennisregistratie (Elastic-service Erfgoed-ceo). Zelfde aanpak als de doorzoeker
   - bron met rijksmonumentnummers (bibliotheek, Monumenten in Nederland, muurschilderingen): wat hoort bij de
     rijksmonumenten in het vlak (een `terms`-vraag, of `VALUES` in SPARQL, met alle nummers);
   - anders (Rijkscollectie): op de naam van het gebied.
-- **Kaart.** Het vlak, en alle rijksmonumenten erin als punt (tot 1.500), elk met een link naar het overzicht.
+- **Functies.** Boven de kolommen staat per hoofdfunctie hoeveel monumenten er in het gebied liggen (een
+  `terms`-aggregatie op `hoofdfunctie.keyword`, 0,1 s). Een klik filtert alle bronnen op die functie
+  (`gezicht:1496 functie:Kerk`). Getypt kan ook: in `kerken in stadsgezicht Dordrecht` past "kerken" niet in een
+  gebiedsnaam en wordt het de functie (via de Nederlandse analyse: "kerken" vindt "Kerk"). De hoofdfunctie is in de
+  kennisregistratie altijd formeel standpunt (nagemeten: 163.279 hoofdfuncties, alle `formeelStandpunt true`).
+  Met een functie zoeken bronnen zonder monumentnummer (BoneInfo, RADAR) niet: die kennen geen functies.
+- **Kaart.** Het vlak (onder de monumenten en niet klikbaar), en alle rijksmonumenten erin als punt (tot 1.500),
+  elk met functie en een link naar het overzicht.
 - **Overzicht van een monument.** Onder de kop staat "Ligt in: beschermd gezicht …", met een link naar alles wat daar
   nog meer in ligt (`ligtIn`, een punt-in-vlakvraag).
 - Een treffer in de kennisregistratie die zelf een gezicht of werelderfgoed is, heeft de knop "Toon wat erin ligt".
@@ -120,11 +127,35 @@ waarvan 583 met een rijksmonumentnummer) heeft geen Elastic-service. De pagina v
   muurschilderingendatabase.nl, en die staat geen aanroep vanuit de browser toe (geen CORS). Dat vraagt een proxyroute.
 - Een eigen Elastic-service (zoals bij de bibliotheek) geeft soepel zoeken en zoeken in de beschrijving en iconografie.
 
-## Beelden zonder monumentnummer
+## Beeldbank als zoekbron (sinds 2 december), en beelden zonder monumentnummer
 
-Het blok Beeldbank op het overzicht koppelt op rijksmonumentnummer (SPARQL). Zoeken op adres is nagemeten en helpt
-niet: bij Lange Geldersekade 2 in Dordrecht hebben alle 1.258 beelden het monumentnummer al, en de vraag duurt 7 s.
-Beelden zonder nummer zijn alleen op naam of plaats te vinden; dat kan zodra de Elastic-service Afbeeldingen draait.
+De Elastic-service Afbeeldingen (`rce/afbeeldingen-elastic`, 776.512 beelden) is een zoekkolom zoals de andere:
+woorden, een getal (rijksmonumentnummer of inventarisnummer), "gemeente …" en gebieden (via de rijksmonumentnummers;
+de projectie heeft geen ligging). Foto's gaan voor (`voorkeur`): een aanwijzende tafel of minuutplan heeft een code als
+titel. De voorkeur werkt nu ook in de expert-modus (vragen met OR, zoals bij "gemeente …"); dat gold ook voor de
+kennisregistratie.
+
+Het blok Beeldbank op het overzicht koppelt op rijksmonumentnummer (SPARQL). Daaronder staat sinds 2 december
+"Ook in de beeldbank, zonder dit monumentnummer": beelden met de naam van het monument in titel of omschrijving, in
+dezelfde plaats, die niet aan dit nummer hangen. Grote Kerk Dordrecht: 13 (onder meer gezichten vanaf de Nieuwe
+Haven). Alleen bij een echte naam; de zaal moet zelf beoordelen of ze over het monument gaan. In een los dossier
+zonder rijksmonument (stap 3f) zoekt de beeldbank op naam en plaats.
+
+Zoeken op adres is nagemeten en helpt niet: bij Lange Geldersekade 2 in Dordrecht hebben alle 1.258 beelden het
+monumentnummer al.
+
+## Rapporten lezen: DANS, en dubbele records in de AKB
+
+Een rapport met een DANS-DOI opent in de demo zelf: de knop "open het rapport (DANS)" haalt de bestandenlijst bij DANS
+op, de PDF via de proxy (`/api/dans/pdf/<id>`), en opent hem op de pagina met de meeste vermeldingen van het zoekwoord.
+15.852 van de 46.449 AKB-records hebben een DOI.
+
+- De directe links naar het Archis-archief (`bestand`, 22.193 records) werken niet: `linkStatus` is bij alle 503, en
+  `archisarchief.cultureelerfgoed.nl` geeft van buiten geen antwoord. Die links toont de demo daarom niet.
+- Hetzelfde rapport staat soms twee keer in de AKB: een record uit de catalogus (met auteurs, zonder DOI) en een uit
+  DANS (met DOI), bijvoorbeeld 550022846 en 550040462 (Plan Molenaarsgraaf, 2010). De zoekkolom voegt ze samen op
+  jaar en titel (zonder hoofdletters en leestekens) en zet de DANS-knop bij de bovenste; het overzicht deed dat al.
+  Te melden bij de bron: in de AKB horen ze één record te zijn.
 
 ## Rijkscollectie via de proxy (`/api/rk`)
 

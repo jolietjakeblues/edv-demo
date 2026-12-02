@@ -6,11 +6,19 @@ Drie zoekprojecties met hun Elasticsearch-service. Elk volgt het recept van RADA
 |---|---|---|---|---|
 | **AKB** | `akb/akb` | `akb/akb-elastic` | 46.449 rapporten | **ja**: zoeken in rapporten en herkende begrippen |
 | Bibliotheek (**draait**) | `rce/bibliotheek` (nieuw model, `graphs/books` en `graphs/article`) | `rce/bibliotheek-elastic` | 337.297 boeken en artikelen | nee; zonder service gaat de demo per monument via SPARQL |
-| Afbeeldingen | `rce/afbeeldingen` (alle zes graphs) | `rce/afbeeldingen-elastic` | 776.511 foto's, tekeningen en kaarten | nee; idem |
+| Afbeeldingen (**draait**) | `rce/afbeeldingen` (alle zes graphs) | `rce/afbeeldingen-elastic` | 776.512 foto's, tekeningen en kaarten | ja: zoekkolom Beeldbank, en beelden zonder monumentnummer op het overzicht |
 
 Alles is op 20 november 2026 getest (bibliotheek en afbeeldingen opnieuw na de volledige harvest, dezelfde middag): elke query live op een steekproef via de SPARQL-ingang, elke template in een lokale Elasticsearch 8.17 (Docker). Uitkomst: templates geaccepteerd, juiste veldtypes, zoeken werkt.
 
 ## Stand
+
+**Afbeeldingen draait sinds 2 december 2026, 10:57.** Alles via de API, met akkoord van de gebruiker: dataset `rce/afbeeldingen-elastic` (openbaar, CC BY), saved query `rce/afbeeldingen-elastic` (versie 1), query-job (pipeline `6b0fd359123ab6daa064e084`, graph `https://linkeddata.cultureelerfgoed.nl/rce/graph/afbeeldingen-elastic`) in 96 min, 5.507.109 statements; de voortgang stond ruim 85 minuten op 5 % en liep daarna in tien minuten naar 100 %. Service `Afbeeldingen` geladen in 6,5 min (14.189.263 statements in de index). Endpoint, CORS `*`:
+
+```text
+POST https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/afbeeldingen-elastic/services/Afbeeldingen/_search
+```
+
+Live gecontroleerd: 776.512 documenten (foto 565.171, aanwijzende tafel 143.317, bouwtekening 45.814, minuutplan 15.686, prent of oude tekening 5.229, verzamelplan 1.295); rijksmonument 13417 geeft 1.170 beelden, net als SPARQL op `rce/afbeeldingen`; "Christoffel" 201.
 
 **AKB draait sinds 20 november 2026, 11:38.** Labels geïmporteerd (ABR 2, RN 2, CHT), saved query `akb/akb-elastic` (versie 1), query-job in 9 min 40 s (3.405.359 statements, 46.449 documenten), service `AKB` op `akb/akb-elastic`. Endpoint, CORS `*`:
 

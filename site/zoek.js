@@ -58,7 +58,12 @@ export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenSt
   }
   const stuur = async (kern, label) => {
     // Een bron kan een voorkeur hebben (kennisregistratie: rijksmonumenten eerst).
-    if (bron.voorkeur && kern.bool) kern.bool.should = [...(kern.bool.should ?? []), { constant_score: { filter: bron.voorkeur, boost: 6 } }];
+    // Ook bij een vraag die geen bool is (expert-modus, "gemeente …" met OR): dan eromheen.
+    if (bron.voorkeur) {
+      const voor = { constant_score: { filter: bron.voorkeur, boost: 6 } };
+      if (kern.bool) kern.bool.should = [...(kern.bool.should ?? []), voor];
+      else kern = { bool: { must: [kern], should: [voor] } };
+    }
     const body = { size, track_total_hits: true, query: bron.filter ? { bool: { must: [kern], filter: [bron.filter] } } : kern };
     try { return await elastic(label, bron.pad, { ...body, highlight: HIGHLIGHT }); }
     catch { return elastic(`${label}, zonder markering`, bron.pad, body); }

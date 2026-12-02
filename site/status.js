@@ -57,14 +57,15 @@ const DATASETS = [
   ['rce/cho', 'Kennisregistratie (CHO)'], ['rce/afbeeldingen', 'Beeldbank'], ['rce/bibliotheek', 'Bibliotheek'],
   ['akb/akb', 'Archeologische rapporten (AKB)'], ['rce/gemeentegeschiedenis', 'Gemeentegeschiedenis'],
   ['rce/monumenten-in-nederland', 'Monumenten in Nederland'], ['rce/bibliotheek-elastic', 'Zoekprojectie bibliotheek'],
-  ['akb/akb-elastic', 'Zoekprojectie AKB'],
+  ['akb/akb-elastic', 'Zoekprojectie AKB'], ['rce/Muurschilderingen', 'Muurschilderingen'],
 ];
 
 export async function toonStatus(scherm) {
   const k = kop('Status van de API’s', 'Elke dienst die de demo gebruikt, nu gemeten vanuit deze browser. Traag = meer dan 3 seconden.');
   scherm.replaceChildren(k.node);
 
-  const elasticRegels = BRONNEN.map(b => b.pad.startsWith('/') ? [`${b.naam} (${b.dienst})`, `Elastic via de proxy ${b.pad} van deze server (interne dataset)`, async () => {
+  // Alleen de bronnen met een Elastic-service (de muurschilderingen gaan via SPARQL, zie hieronder).
+  const elasticRegels = BRONNEN.filter(b => b.pad).map(b => b.pad.startsWith('/') ? [`${b.naam} (${b.dienst})`, `Elastic via de proxy ${b.pad} van deze server (interne dataset)`, async () => {
     // De services-API van een interne dataset is zonder token niet op te vragen; alleen de telling via de proxy.
     const [d, ms] = await tijd(() => elastic(`${b.naam}: telling`, b.pad, { size: 0, track_total_hits: true, query: b.filter ?? { match_all: {} } }));
     return { oordeel: snel(ms), meting: `${nl(d.hits.total.value)} werken, ${nl(ms)} ms`, toelichting: 'proxy werkt; het token blijft op de server' };
@@ -89,6 +90,7 @@ export async function toonStatus(scherm) {
     ask('rce/cho', 'Kennisregistratie (rce/cho)'), ask('rce/afbeeldingen', 'Beeldbank (rce/afbeeldingen)'),
     ask('rce/bibliotheek', 'Bibliotheek (rce/bibliotheek)'), ask('akb/akb', 'AKB (akb/akb)'),
     ask('rce/gemeentegeschiedenis', 'Gemeentegeschiedenis (Speedy)'),
+    ask('rce/Muurschilderingen', 'Muurschilderingen (rce/Muurschilderingen)'),
     ask('rce/gemeentegeschiedenis', 'Gemeentegeschiedenis (Virtuoso, voor punt-in-grens)', `${LDV}/rce/gemeentegeschiedenis/services/gemeentegeschiedenis/sparql`),
   ];
   const lat = 51.91986, lon = 5.84952, d = 0.0004;

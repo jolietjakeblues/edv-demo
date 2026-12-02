@@ -144,6 +144,7 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
     akb: [veld('akb-elastic', 'plaats')], bib: [veld('bibliotheek-elastic', 'plaats')],
     mon: ['gemeente', 'kern', 'gemeenteInBoek'].map(k => veld('monumenten-in-nederland', k)),
     bone: ['plaats', 'gemeente'].map(k => veld('boneinfo-elastic', k)), radar: [veld('radar-elastic', 'plaats')],
+    beeld: ['plaats', 'woonplaats'].map(k => veld('afbeeldingen-elastic', k)),
   };
   async function opNaam(b, label) {
     if (!naam) return { hits: [], hoe: '', totaal: 0 }; // een monument zonder naam (alleen een adres): niet op naam zoeken
@@ -203,7 +204,12 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
       return n.hits.length;
     }),
     ingebed ? null : bronStap('3f. Beeldbank', 'via rijksmonumentnummer (SPARQL op rce/afbeeldingen)', async () => {
-      if (!rms.length) return 'geen rijksmonument in dit dossier: de beeldbank koppelt alleen op monumentnummer (zoeken op naam kan zodra de Elastic-service Afbeeldingen draait)';
+      if (!rms.length) {
+        // Geen rijksmonument: op naam en plaats via de zoekdienst Afbeeldingen.
+        const b = bron('beeld'); const n = await opNaam(b, 'Dossier 3f: beeldbank');
+        for (const h of n.hits) { const k = b.kaart(h._source); voegToe(`foto:${h._id}`, { soort: 'beeld', bron: 'Beeldbank', kleur: b.kleur, jaar: Number(eerste(h._source, veld('afbeeldingen-elastic', 'jaar'))) || null, titel: k.titel, link: k.link, beeld: k.beeld }, n.hoe); }
+        return n.hits.length ? `${n.totaal} op ${n.hoe}` : 'geen rijksmonument in dit dossier, en niets op naam';
+      }
       const pad = `VALUES ?nr { ${rms.map(n => `"${n}"`).join(' ')} } ?id sdo:propertyID "rijksmonumentnummer" ; sdo:value ?nr . ?m sdo:identifier ?id . ?w sdo:about ?m .`;
       const [[t], rijen] = await Promise.all([
         sparql('Dossier 3f: beeldbank, aantal', 'rce/afbeeldingen', `PREFIX sdo: <https://schema.org/>\nSELECT (COUNT(DISTINCT ?w) AS ?n) WHERE { ${pad} }`),
