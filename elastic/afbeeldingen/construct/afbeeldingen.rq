@@ -1,0 +1,129 @@
+# Afbeeldingen-zoekprojectie: één document per beeldbankobject, uit alle zes graphs van
+# rce/afbeeldingen, voor de TriplyDB-Elasticsearch-service "Afbeeldingen" op dataset
+# rce/afbeeldingen-elastic.
+#
+# Stand 20 november 2026, na de volledige harvest:
+#   photos                  565.170 foto's
+#   oat                     143.317 oorspronkelijke aanwijzende tafels (kadaster 1811-1832)
+#   architectural_drawings   45.814 bouwtekeningen
+#   minuutplans              15.686 kadastrale minuutplans (1811-1832)
+#   old_prints_and_drawings   5.229 prenten en oude tekeningen
+#   verzamelplans             1.295 verzamelplans
+#   samen                   776.511
+#
+# Monumenten zijn nu eigen resources (…/afbeeldingen/id/monument/<uuid>) met het
+# rijksmonumentnummer als PropertyValue; de fout van de vorige harvest (het getal in de
+# CHO-URI) is weg. De vorige versie, alleen foto's, staat in ../alleen-fotos/.
+#
+# Bij minuutplans, OAT en verzamelplans is de plaats de kadastrale gemeente van toen
+# (bijvoorbeeld "Beugen en Rijkevoort"), met de provincie als containedInPlace.
+#
+# Zelfde recept als RADAR en AKB: één UNION-blok per veld. Doelproperties in fe:.
+
+PREFIX schema: <https://schema.org/>
+PREFIX fe:     <https://linkeddata.cultureelerfgoed.nl/def/afbeeldingen-elastic#>
+
+CONSTRUCT { ?s ?veld ?o }
+WHERE {
+  VALUES ?g {
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/photos>
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/oat>
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/architectural_drawings>
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/minuutplans>
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/old_prints_and_drawings>
+    <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/verzamelplans>
+  }
+  GRAPH ?g { ?s a schema:CreativeWork ; schema:url ?bb }
+
+  {
+    # soort uit de graph (een variabele van buiten is binnen een UNION-blok niet zichtbaar,
+    # daarom de graph hier opnieuw)
+    VALUES (?g ?o) {
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/photos>                  "foto")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/oat>                     "aanwijzende tafel")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/architectural_drawings>  "bouwtekening")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/minuutplans>             "minuutplan")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/old_prints_and_drawings> "prent of oude tekening")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/verzamelplans>           "verzamelplan")
+    }
+    BIND(fe:soort AS ?veld)
+  } UNION {
+    ?s schema:url ?o .
+    BIND(fe:url AS ?veld)
+  } UNION {
+    ?s schema:name ?o .
+    BIND(fe:titel AS ?veld)
+  } UNION {
+    ?s schema:alternateName ?o .
+    BIND(fe:titel AS ?veld)
+  } UNION {
+    ?s schema:description ?o .
+    BIND(fe:omschrijving AS ?veld)
+  } UNION {
+    # "1986-07" of "1955": als tekst, en het jaar apart als getal
+    ?s schema:dateCreated ?d .
+    BIND(STR(?d) AS ?o)
+    BIND(fe:datum AS ?veld)
+  } UNION {
+    ?s schema:dateCreated ?d .
+    BIND(SUBSTR(STR(?d), 1, 4) AS ?o)
+    FILTER(REGEX(?o, "^\\d{4}$"))
+    BIND(fe:jaar AS ?veld)
+  } UNION {
+    ?s schema:creator/schema:name ?o .
+    BIND(fe:maker AS ?veld)
+  } UNION {
+    ?s schema:contentLocation/schema:name ?o .
+    BIND(fe:plaats AS ?veld)
+  } UNION {
+    ?s schema:contentLocation/schema:address/schema:streetAddress ?o .
+    BIND(fe:adres AS ?veld)
+  } UNION {
+    ?s schema:contentLocation/schema:address/schema:addressLocality ?o .
+    BIND(fe:woonplaats AS ?veld)
+  } UNION {
+    ?s schema:contentLocation/schema:address/schema:postalCode ?o .
+    BIND(fe:postcode AS ?veld)
+  } UNION {
+    ?s schema:contentLocation/schema:containedInPlace/schema:name ?o .
+    BIND(fe:provincie AS ?veld)
+  } UNION {
+    # onderwerp (beeldbanktermen): label en URI
+    ?s schema:about ?t .
+    ?t a schema:DefinedTerm ; schema:name ?o .
+    BIND(fe:onderwerp AS ?veld)
+  } UNION {
+    ?s schema:about ?o .
+    ?o a schema:DefinedTerm .
+    BIND(fe:onderwerpUri AS ?veld)
+  } UNION {
+    # monument: het rijksmonumentnummer
+    ?s schema:about ?m .
+    ?m a schema:LandmarksOrHistoricalBuildings ; schema:identifier ?pv .
+    ?pv schema:propertyID "rijksmonumentnummer" ; schema:value ?r .
+    BIND(STR(?r) AS ?o)
+    BIND(fe:rijksmonumentnummer AS ?veld)
+  } UNION {
+    ?s schema:image/schema:thumbnailUrl ?o .
+    BIND(fe:thumbnail AS ?veld)
+  } UNION {
+    ?s schema:image/schema:contentUrl ?o .
+    BIND(fe:beeld AS ?veld)
+  } UNION {
+    ?s schema:license ?o .
+    BIND(fe:licentie AS ?veld)
+  } UNION {
+    ?s schema:isPartOf ?c .
+    ?c a schema:Collection ; schema:name ?o .
+    BIND(fe:collectie AS ?veld)
+  } UNION {
+    ?s schema:identifier ?pv .
+    ?pv schema:propertyID ?id ; schema:value ?w .
+    VALUES (?id ?veld) {
+      ("inventarisnummer" fe:inventarisnummer)
+      ("beeldbank-uuid"   fe:beeldbankUuid)
+      ("priref"           fe:priref)
+    }
+    BIND(STR(?w) AS ?o)
+  }
+}

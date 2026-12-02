@@ -1,0 +1,10 @@
+{
+  "service": "Afbeeldingen",
+  "prefix": "afbeeldingen-elastic",
+  "namespace": "https://linkeddata.cultureelerfgoed.nl/def/afbeeldingen-elastic#",
+  "tekst": ["titel", "omschrijving", "onderwerp"],
+  "kort": ["fotograaf", "plaats", "adres", "woonplaats", "collectie", "datum"],
+  "nummer": ["rijksmonumentnummer", "inventarisnummer", "priref"],
+  "uri": ["monumentUri", "onderwerpUri", "thumbnail", "beeld", "url", "licentie", "beeldbankUuid"],
+  "getal": ["jaar"]
+}

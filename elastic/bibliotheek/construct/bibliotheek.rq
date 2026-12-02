@@ -1,0 +1,140 @@
+# Bibliotheek-zoekprojectie: één document per boek of artikel (nieuwe model, graphs/books en
+# graphs/article van rce/bibliotheek), voor de TriplyDB-Elasticsearch-service "Bibliotheek" op
+# dataset rce/bibliotheek-elastic.
+#
+# Stand 20 november 2026, na de volledige harvest: 216.866 boeken + 120.461 artikelen = 337.327
+# records. Ten opzichte van het oude model (graph/bib, 320.652) ontbreken er 1.041 en zijn er
+# 17.716 bij. De vorige versie op het oude model staat in ../oud-model/.
+#
+# Labels van thesaurusbegrippen (schema:about naar data.cultureelerfgoed.nl/term/id/...) komen uit
+# de geïmporteerde thesaurusgraphs in rce/bibliotheek (CHT, ABR 2; RN 2 nog te importeren). Tot de volgende harvest verwijst
+# de bibliotheek naar ABR zonder versie (…/term/id/abr/<uuid>); de ETL zet die om naar ABR 2. Tot dan blijven die
+# (101 begrippen, ca. 50.000 koppelingen) zonder label; de URI komt wel mee.
+#
+# Zelfde recept als RADAR en AKB: één UNION-blok per veld. Doelproperties in be:.
+
+PREFIX schema: <https://schema.org/>
+PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
+PREFIX be:     <https://linkeddata.cultureelerfgoed.nl/def/bibliotheek-elastic#>
+
+CONSTRUCT { ?s ?veld ?o }
+WHERE {
+  VALUES ?g {
+    <https://linkeddata.cultureelerfgoed.nl/rce/bibliotheek/graphs/books>
+    <https://linkeddata.cultureelerfgoed.nl/rce/bibliotheek/graphs/article>
+  }
+  GRAPH ?g { ?s a schema:CreativeWork ; schema:identifier/schema:propertyID "priref" }
+
+  {
+    # soort uit de graph (een variabele van buiten is binnen een UNION-blok niet zichtbaar,
+    # daarom de graph hier opnieuw)
+    VALUES (?g ?o) {
+      (<https://linkeddata.cultureelerfgoed.nl/rce/bibliotheek/graphs/books>   "boek")
+      (<https://linkeddata.cultureelerfgoed.nl/rce/bibliotheek/graphs/article> "artikel")
+    }
+    BIND(be:soort AS ?veld)
+  } UNION {
+    ?s schema:name ?o .
+    BIND(be:titel AS ?veld)
+  } UNION {
+    ?s schema:description ?o .
+    BIND(be:omschrijving AS ?veld)
+  } UNION {
+    ?s schema:abstract ?o .
+    BIND(be:samenvatting AS ?veld)
+  } UNION {
+    # eigen trefwoorden van de bibliotheek
+    ?s schema:about ?t .
+    ?t a schema:DefinedTerm ; schema:name ?o .
+    BIND(be:trefwoord AS ?veld)
+  } UNION {
+    # thesaurusbegrippen (CHT, ABR, RN, ...): URI
+    ?s schema:about ?o .
+    FILTER(STRSTARTS(STR(?o), "https://data.cultureelerfgoed.nl/"))
+    BIND(be:onderwerpUri AS ?veld)
+  } UNION {
+    # en het Nederlandse label
+    ?s schema:about ?c .
+    FILTER(STRSTARTS(STR(?c), "https://data.cultureelerfgoed.nl/"))
+    ?c skos:prefLabel ?o .
+    FILTER(LANG(?o) = "" || LANGMATCHES(LANG(?o), "nl"))
+    BIND(be:onderwerp AS ?veld)
+  } UNION {
+    # persoon of organisatie als onderwerp
+    ?s schema:about ?x .
+    ?x a ?xt ; schema:name ?o .
+    FILTER(?xt IN (schema:Person, schema:Organization))
+    BIND(be:onderwerpNaam AS ?veld)
+  } UNION {
+    # monument als onderwerp: het rijksmonumentnummer
+    ?s schema:about ?m .
+    ?m a schema:LandmarksOrHistoricalBuildings ; schema:identifier ?pv .
+    ?pv schema:propertyID "rijksmonumentnummer" ; schema:value ?r .
+    BIND(STR(?r) AS ?o)
+    BIND(be:rijksmonumentnummer AS ?veld)
+  } UNION {
+    ?s schema:spatialCoverage/schema:name ?o .
+    BIND(be:plaats AS ?veld)
+  } UNION {
+    ?s schema:author/schema:name ?o .
+    BIND(be:auteur AS ?veld)
+  } UNION {
+    ?s schema:publisher/schema:name ?o .
+    BIND(be:uitgever AS ?veld)
+  } UNION {
+    ?s schema:locationCreated/schema:name ?o .
+    BIND(be:plaatsUitgave AS ?veld)
+  } UNION {
+    # reeks (boeken)
+    ?s schema:isPartOf ?r .
+    ?r a schema:CreativeWorkSeries ; schema:name ?o .
+    BIND(be:reeks AS ?veld)
+  } UNION {
+    # tijdschrift (artikelen): via aflevering en jaargang
+    ?s schema:isPartOf+ ?t .
+    ?t a schema:Periodical ; schema:name ?o .
+    BIND(be:tijdschrift AS ?veld)
+  } UNION {
+    ?s schema:position ?p .
+    BIND(STR(?p) AS ?o)
+    BIND(be:deel AS ?veld)
+  } UNION {
+    ?s schema:datePublished ?d .
+    BIND(SUBSTR(STR(?d), 1, 4) AS ?o)
+    FILTER(REGEX(?o, "^\\d{4}$"))
+    BIND(be:jaar AS ?veld)
+  } UNION {
+    # "XII, 240 p." -> alleen het eerste getal
+    ?s schema:numberOfPages ?p .
+    BIND(REPLACE(STR(?p), "^\\D*(\\d+).*$", "$1") AS ?o)
+    FILTER(REGEX(?o, "^\\d+$"))
+    BIND(be:paginas AS ?veld)
+  } UNION {
+    # artikelen: "7-9" of de paginering zoals de bron die geeft
+    ?s schema:pageStart ?b ; schema:pageEnd ?e .
+    BIND(CONCAT(STR(?b), "-", STR(?e)) AS ?o)
+    BIND(be:paginering AS ?veld)
+  } UNION {
+    ?s schema:pagination ?o .
+    BIND(be:paginering AS ?veld)
+  } UNION {
+    ?s schema:size ?o .
+    BIND(be:omvang AS ?veld)
+  } UNION {
+    ?s schema:isbn ?i .
+    BIND(STR(?i) AS ?o)
+    BIND(be:isbn AS ?veld)
+  } UNION {
+    ?s schema:bookEdition ?o .
+    BIND(be:editie AS ?veld)
+  } UNION {
+    # catalogusnummer; bij archeologische rapporten is dit ook het AKB-nummer
+    ?s schema:identifier ?pv .
+    ?pv schema:propertyID "priref" ; schema:value ?i .
+    BIND(STR(?i) AS ?o)
+    BIND(be:catalogusnummer AS ?veld)
+  } UNION {
+    ?s schema:url ?o .
+    BIND(be:catalogus AS ?veld)
+  }
+}

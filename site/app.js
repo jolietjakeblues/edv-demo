@@ -1,0 +1,735 @@
+// LDV-demo: één zoekvraag naar alle Elastic-services, een objectscherm per rijksmonument (SPARQL, Elastic, WFS)
+// en een paneel dat elke aanroep toont. Geen eigen database, geen kopieën: alles live uit de LDV en de RCE-geodiensten.
+import { onLog, clearLog, asCurl, elastic, sparql, LDV, GEO } from './api.js';
+import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list } from './bronnen.js';
+import { SELECTIE, TIJDLAGEN, wfsOpPunt, alleLagen, generiek } from './kaartlagen.js';
+import { geometryFor, mapGeometryFor } from './geo.js';
+import { zoekset, puntDoorDeTijd, grens, TYPE_LABEL } from './tijd.js';
+import { tegels, viewerUrl, kaartenOp, tegelOp } from './oude-kaarten.js';
+import { call } from './api.js';
+import { toonStatus, toonKwaliteit } from './status.js';
+import { openDans } from './dans.js';
+import { zoekSoepel } from './zoek.js';
+import { toonDossier } from './dossier.js';
+
+// Knop bij een rapport met een DANS-DOI: opent de PDF via de proxy, op de pagina met het zoekwoord.
+// Op het objectscherm geldt de laatste zoekvraag (eerst "tempels Elst", dan de kerk: het rapport opent bij "tempel").
+let laatsteVraag = '';
+function dansKnop(k, vraag = laatsteVraag) {
+  if (!k.doi) return null;
+  const b = el('button', 'dansknop', vraag ? 'open het rapport op de vindplek (DANS)' : 'open het rapport (DANS)');
+  b.type = 'button';
+  b.addEventListener('click', () => openDans(k.doi, vraag, k.titel));
+  return b;
+}
+
+const $ = id => document.getElementById(id);
+function el(tag, cls, ...kids) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return n;
+}
+const link = (href, tekst) => { if (!href) return el('span', null, tekst); const a = el('a', null, tekst); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+const nl = n => Number(n).toLocaleString('nl-NL');
+// Highlight van Elastic: markeringen als \u0001…\u0002, de rest als tekst (geen HTML uit de bron).
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function markeer(s) { const p = el('p', 'tekst'); p.innerHTML = esc(s).replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>'); return p; }
+const objectLink = rm => { const a = el('a', 'naar-object', `→ objectscherm rijksmonument ${rm}`); a.href = `#rm=${rm}`; return a; };
+const r5 = x => Number(x).toFixed(5);
+const plekHash = p => `#plek=${r5(p.lat)},${r5(p.lon)}`;
+const plekLink = p => { const a = el('a', 'naar-object', '→ objectscherm van deze plek'); a.href = plekHash(p); return a; };
+
+// Bovenaan elk objectscherm: een ander object kiezen (rijksmonumentnummer, voorbeeld, of een klik op de kaart).
+function kiesbalk(map) {
+  const form = $('kiesbalk'), sel = $('kies-voorbeeld');
+  form.addEventListener('submit', ev => { ev.preventDefault(); const v = $('kies-rm').value.trim(); if (/^\d+$/.test(v)) location.hash = `rm=${v}`; });
+  fetch('voorbeelden.json').then(r => r.json()).then(({ voorbeelden }) => {
+    for (const v of voorbeelden) {
+      const o = el('option', null, `${v.nr || '★'} ${v.titel}`);
+      o.value = v.object.rm ? `rm=${v.object.rm}` : `vondst=${v.object.vondst},${v.object.wn}`;
+      if (`#${o.value}` === location.hash) o.selected = true;
+      sel.append(o);
+    }
+  }).catch(() => {});
+  sel.addEventListener('change', () => { if (sel.value) location.hash = sel.value; });
+  // Een klik op de kaart: een popup met een link naar het objectscherm van die plek (geen sprong bij elke klik).
+  map.on('click', e => {
+    const a = el('a', null, 'alles over deze plek →'); a.href = plekHash({ lat: e.latlng.lat, lon: e.latlng.lng });
+    L.popup().setLatLng(e.latlng).setContent(a).openOn(map);
+  });
+}
+
+// Het menu "Object" gaat naar het laatst gekozen object.
+const OBJECT_SLEUTEL = 'ldv-demo-object';
+function onthoudObject(hash) {
+  try { sessionStorage.setItem(OBJECT_SLEUTEL, hash); } catch { /* privémodus */ }
+  $('nav-object').href = hash;
+}
+try { const h = sessionStorage.getItem(OBJECT_SLEUTEL); if (h) $('nav-object').href = h; } catch { /* privémodus */ }
+
+const PDOK = 'https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png';
+function maakKaart(id) {
+  const map = L.map(id, { scrollWheelZoom: false }).setView([52.1, 5.3], 7);
+  L.tileLayer(PDOK, { minZoom: 6, maxZoom: 19, attribution: 'Kaart: PDOK / Kadaster' }).addTo(map);
+  return map;
+}
+function tekenGeometrie(laag, geom, kleur, popup) {
+  if (!geom) return null;
+  const v = geom.kind === 'vlak'
+    ? L.polygon(geom.polygons, { color: kleur, weight: 2, fillOpacity: 0.15 })
+    : L.circleMarker([geom.point.lat, geom.point.lon], { radius: 7, color: '#fff', weight: 1.5, fillColor: kleur, fillOpacity: 0.95 });
+  if (popup) v.bindPopup(popup);
+  v.addTo(laag);
+  return v;
+}
+
+// ---------------------------------------------------------------- API-verkeer
+const open = new Set();
+let gepland = false;
+function tekenVerkeer(log) {
+  if (gepland) return;
+  gepland = true;
+  // setTimeout en niet requestAnimationFrame: die loopt niet in een verborgen tabblad.
+  setTimeout(() => {
+    gepland = false;
+    const lijst = $('verkeer-lijst');
+    const zichtbaar = log.filter(e => !e.stil).slice(0, 300);
+    const stil = log.filter(e => e.stil);
+    const klaar = log.filter(e => e.ms != null);
+    $('verkeer-telling').textContent = `${nl(log.length)} aanroepen${klaar.length ? `, samen ${nl(klaar.reduce((s, e) => s + e.ms, 0))} ms` : ''}`;
+    lijst.replaceChildren();
+    if (stil.length) {
+      const met = stil.filter(e => e.n > 0).length, bezig = stil.filter(e => e.ms == null).length;
+      lijst.append(el('li', 'reeks', `Reeksen naar de RCE-geodiensten (alle kaartlagen, proefbeelden van historische kaarten): ${nl(stil.length)} aanroepen, ${nl(met)} met iets op het punt${bezig ? `, ${bezig} bezig` : ''}. Niet afzonderlijk getoond.`));
+    }
+    for (const e of zichtbaar) lijst.append(regel(e));
+  }, 60);
+}
+function regel(e) {
+  const li = el('li');
+  const d = el('details');
+  d.open = open.has(e.id);
+  d.addEventListener('toggle', () => (d.open ? open.add(e.id) : open.delete(e.id)));
+  const st = e.ms == null ? el('span', 'st-bezig', 'bezig') : el('span', e.fout ? 'st-fout' : 'st-ok', String(e.status));
+  const host = (() => { try { const u = new URL(e.url); return u.pathname.replace('/datasets/', '').replace(/\/(services|sparql).*$/, m => m.startsWith('/services') ? '' : ' (sparql)'); } catch { return e.url; } })();
+  d.append(el('summary', null,
+    el('span', `soort soort-${e.soort}`, e.soort),
+    el('span', 'wie', e.bron, el('small', null, `${e.method} ${host}`)),
+    el('span', 'meting', st, e.ms != null ? ` ${nl(e.ms)} ms` : '', e.n != null ? el('div', null, `${nl(e.n)} treffers`) : '')));
+  const det = el('div', 'details');
+  det.append(el('h4', null, 'URL'), el('pre', null, e.url));
+  if (e.form?.query) det.append(el('h4', null, 'SPARQL'), el('pre', null, e.form.query));
+  else if (e.body) det.append(el('h4', null, 'Body'), el('pre', null, JSON.stringify(JSON.parse(e.body), null, 2)));
+  const kopie = el('button', null, 'kopieer als curl');
+  kopie.type = 'button';
+  kopie.addEventListener('click', () => navigator.clipboard?.writeText(asCurl(e)).then(() => { kopie.textContent = 'gekopieerd'; }));
+  det.append(el('div', null, kopie, e.method === 'GET' ? link(e.url, 'open') : ''));
+  if (e.fout) det.append(el('h4', null, 'Fout'), el('pre', null, e.fout));
+  if (e.response != null) {
+    let r = e.response;
+    try { r = JSON.stringify(JSON.parse(r.replace(/^﻿/, '')), null, 1); } catch { /* geen of ingekorte JSON */ }
+    det.append(el('h4', null, 'Antwoord'), el('pre', null, r.length > 6000 ? `${r.slice(0, 6000)}\n…` : r));
+  }
+  d.append(det);
+  li.append(d);
+  return li;
+}
+
+// ---------------------------------------------------------------- zoeken
+const highlight = { fields: { '*': {} }, pre_tags: ['\u0001'], post_tags: ['\u0002'], fragment_size: 200, number_of_fragments: 1, require_field_match: false };
+
+// Bij een zoekset: welke namen in de treffer gemarkeerd zijn, en welke daarvan een oude gemeentenaam is.
+function naamChips(hit, set) {
+  if (!set) return null;
+  const woorden = new Set();
+  for (const frags of Object.values(hit.highlight ?? {})) for (const f of frags) for (const m of f.matchAll(/\u0001(.*?)\u0002/g)) woorden.add(m[1].toLowerCase());
+  const chips = [];
+  for (const naam of set.namen) {
+    if (!naam.toLowerCase().split(/\s+/).every(w => woorden.has(w))) continue;
+    const o = set.oud.get(naam);
+    chips.push(el('span', `chip${o ? ' oud' : ''}`, o ? `${naam}: gemeente tot ${o.tot}, nu ${set.nu.join(' / ')}` : `${naam} (nu)`));
+  }
+  return chips.length ? el('div', 'chips', chips) : null;
+}
+
+function zoekBron(bron, q, kaartLaag, set) {
+  const kolom = el('article', 'kolom');
+  kolom.style.setProperty('--kleur', bron.kleur);
+  const aantal = el('span', 'aantal', '…');
+  kolom.append(el('header', null, el('h2', null, el('span', null, bron.naam, bron.nieuw ? el('span', 'label-nieuw', 'nieuw') : ''), aantal), el('p', null, `${bron.dienst} · ${bron.uitleg}`)));
+  const ul = el('ul');
+  kolom.append(ul);
+  ul.append(el('li', 'laden', 'zoeken…'));
+  // Zoeken in trappen (zoek.js): alle woorden; anders ook een andere spelling; anders op één na alle woorden.
+  const vraag = set ? set.namen.map(n => `"${n}"`).join(' OR ') : q;
+  (async () => {
+    const { d, trap, nr } = await zoekSoepel(bron, vraag);
+    aantal.textContent = nl(d.hits.total.value);
+    if (nr > 0 && d.hits.total.value) kolom.querySelector('header').append(el('p', 'trap', `Geen treffer met alle woorden precies zo; wel met ${trap.label}.`));
+    // Rijkscollectie: makers en beelden zijn losse documenten; die in één aanroep erbij halen.
+    const extra = bron.aanvullen && d.hits.hits.length ? await bron.aanvullen(d.hits.hits, elastic).catch(() => new Map()) : undefined;
+    ul.replaceChildren();
+    if (!d.hits.hits.length) ul.append(el('li', 'leeg', 'geen treffers'));
+    for (const h of d.hits.hits) {
+      const k = bron.kaart(h._source, extra);
+      const li = el('li', 'kaartje');
+      if (k.beeld) { const img = el('img', 'duim'); img.src = k.beeld; img.alt = ''; img.loading = 'lazy'; li.append(img); }
+      li.append(el('h3', null, link(k.link, kort(k.titel ?? h._id, 140))));
+      if (k.sub) li.append(el('div', 'sub', k.sub));
+      const frag = Object.entries(h.highlight ?? {}).find(([veld]) => !/#(titel|naam)$|schema org\/name$/.test(veld))?.[1]?.[0];
+      if (frag) li.append(markeer(frag)); else if (k.tekst) li.append(el('p', 'tekst', kort(k.tekst, 220)));
+      const chips = naamChips(h, set);
+      if (chips) li.append(chips);
+      const geom = bron.key === 'erfgoed' ? mapGeometryFor(h._source) : geometryFor(h._source);
+      // Naar het objectscherm: van het monument als er een nummer is, anders van de plek (als de treffer een ligging heeft).
+      if (k.rm) li.append(objectLink(k.rm)); else if (geom) li.append(plekLink(geom.point));
+      const dk = dansKnop(k, set ? '' : q);
+      if (dk) li.append(dk);
+      ul.append(li);
+      const doel = k.rm ? `#rm=${k.rm}` : geom ? plekHash(geom.point) : null;
+      tekenGeometrie(kaartLaag, geom, bron.kleur, `<strong>${esc(bron.naam)}</strong><br>${esc(kort(k.titel ?? '', 120))}${doel ? `<br><a href="${doel}">→ objectscherm</a>` : ''}`);
+    }
+  })().catch(e => { aantal.textContent = '—'; ul.replaceChildren(el('li', 'foutmelding', `Fout: ${e.message}`)); });
+  return kolom;
+}
+
+function toonZoek(q) {
+  $('scherm').replaceChildren($('t-zoek').content.cloneNode(true));
+  $('q').value = q;
+  if (!/^gemeente\s/i.test(q)) laatsteVraag = q;
+  $('zoekform').addEventListener('submit', ev => { ev.preventDefault(); const v = $('q').value.trim(); if (v) location.hash = `zoek=${encodeURIComponent(v)}`; });
+  const map = maakKaart('zoekkaart');
+  const laag = L.featureGroup().addTo(map);
+  let gezet = false;
+  laag.on('layeradd', () => { if (!gezet || laag.getLayers().length < 40) { map.fitBounds(laag.getBounds(), { maxZoom: 14, padding: [20, 20] }); gezet = true; } });
+  const kolommen = $('kolommen');
+  const zoek = set => {
+    for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set));
+    for (const n of NOG_NIET) kolommen.append(el('article', 'kolom grijs', el('header', null, el('h2', null, n.naam), el('p', null, n.reden))));
+  };
+  // "gemeente <naam>": eerst de zoekset uit rce/gemeentegeschiedenis, dan zoeken met alle namen.
+  const gm = /^gemeente\s+(.+)$/i.exec(q.trim());
+  if (!gm) return zoek(null);
+  const vak = el('section', 'zoekset', el('p', 'laden', `Zoekset maken voor gemeente ${gm[1]}…`));
+  kolommen.before(vak);
+  zoekset(gm[1]).then(set => {
+    if (!set) { vak.replaceChildren(el('p', 'foutmelding', `Geen gemeente “${gm[1]}” in rce/gemeentegeschiedenis. Gezocht op de naam zelf.`)); return zoek(null); }
+    const regels = [];
+    for (const r of set.keten) regels.push(el('li', null, `${r.vanNaam}: ${TYPE_LABEL[r.type] ?? r.type} ${r.naarNaam} (${(r.datum ?? '').slice(0, 10)})`));
+    const andere = set.terug.filter(r => !set.keten.some(k => k.vanNaam === r.vanNaam));
+    if (andere.length) regels.push(el('li', null, `${set.nu.join(' / ')} ontstond ook uit ${[...new Set(andere.map(r => r.vanNaam))].join(', ')}`));
+    vak.replaceChildren(
+      el('h2', null, 'Gemeente door de tijd'),
+      regels.length ? el('ul', null, regels) : el('p', null, `${set.nu.join(' / ')}: geen herindelingen gevonden.`),
+      el('p', null, el('strong', null, 'Zoekset: '), set.namen.join(' · ')),
+      el('p', 'bronregel', 'Uit rce/gemeentegeschiedenis (gemeentegeschiedenis.nl 1812-2021 en TOOI), live via SPARQL. Elke treffer toont welke naam erin staat, met de naam van nu.'));
+    zoek(set);
+  }).catch(e => { vak.replaceChildren(el('p', 'foutmelding', `Zoekset: ${e.message}`)); zoek(null); });
+}
+
+// ---------------------------------------------------------------- objectscherm
+function blok(titel, bronregel, breed) {
+  const b = el('section', `blok${breed ? ' breed' : ''}`);
+  const aantal = el('span', 'aantal');
+  b.append(el('header', null, el('h2', null, el('span', null, titel), aantal), el('p', null, bronregel)));
+  const inhoud = el('div', 'inhoud', el('p', 'laden', 'ophalen…'));
+  b.append(inhoud);
+  $('blokken').append(b);
+  return { b, inhoud, zet: n => { aantal.textContent = n == null ? '' : nl(n); }, fout: e => inhoud.replaceChildren(el('p', 'foutmelding', `Fout: ${e.message}`)) };
+}
+
+const CEO = 'PREFIX ceo: <https://linkeddata.cultureelerfgoed.nl/def/ceo#>\nPREFIX geo: <http://www.opengis.net/ont/geosparql#>\n';
+const SDO = 'PREFIX sdo: <https://schema.org/>\n';
+
+async function toonObject(rm) {
+  $('scherm').replaceChildren($('t-object').content.cloneNode(true));
+  const kop = $('objectkop');
+  const map = maakKaart('objectkaart');
+  const laag = L.featureGroup().addTo(map);
+  kiesbalk(map);
+
+  const rijen = await sparql('Register (rce/cho)', 'rce/cho', `${CEO}SELECT DISTINCT ?rm ?naam ?adres ?plaats ?wkt ?omschrijving ?datum WHERE {
+  ?rm ceo:rijksmonumentnummer "${rm}" .
+  OPTIONAL { ?rm ceo:heeftNaam/ceo:naam ?naam }
+  OPTIONAL { ?rm ceo:heeftBasisregistratieRelatie/ceo:heeftBAGRelatie ?bag . ?bag ceo:volledigAdres ?adres . OPTIONAL { ?bag ceo:woonplaatsnaam ?plaats } }
+  OPTIONAL { ?rm ceo:heeftGeometrie/geo:asWKT ?wkt }
+  OPTIONAL { ?rm ceo:heeftOmschrijving ?om . ?om ceo:omschrijving ?omschrijving ; ceo:formeelStandpunt true }
+  OPTIONAL { ?rm ceo:datumInschrijvingInMonumentenregister ?datum }
+}`).catch(e => { kop.replaceChildren(el('p', 'foutmelding', `Register: ${e.message}`)); return []; });
+  if (!rijen.length) { kop.replaceChildren(el('h1', null, `Rijksmonument ${rm}`), el('p', 'foutmelding', 'Niet gevonden in rce/cho.')); return; }
+  const r0 = rijen[0];
+  const uniek = k => [...new Set(rijen.map(r => r[k]).filter(Boolean))];
+  const wkts = uniek('wkt');
+  const vlak = geometryFor({ [WKT]: wkts.filter(w => /POLYGON/i.test(w)) });
+  const punt = geometryFor({ [WKT]: wkts }) ?? vlak;
+  const titel = r0.naam || [uniek('adres')[0], uniek('plaats')[0]].filter(Boolean).join(', ') || `Rijksmonument ${rm}`;
+  kop.replaceChildren(
+    el('h1', null, titel),
+    el('p', 'sub', `Rijksmonument ${rm}`, uniek('adres').length ? ` · ${uniek('adres').join('; ')}` : '', uniek('plaats').length ? `, ${uniek('plaats')[0]}` : '', r0.datum ? ` · ingeschreven ${r0.datum}` : '', ' · ', link(r0.rm, 'in de LDV')),
+    r0.omschrijving ? el('p', 'omschrijving', kort(r0.omschrijving, 700)) : '',
+    el('p', 'bronregel', 'Omschrijving: formeel standpunt van de RCE (ceo:formeelStandpunt true). Bron: SPARQL op rce/cho.'));
+  if (vlak) tekenGeometrie(laag, vlak, '#c0392b');
+  if (punt) tekenGeometrie(laag, { kind: 'punt', point: punt.point }, '#c0392b', `Rijksmonument ${rm}`);
+  if (laag.getLayers().length) map.fitBounds(laag.getBounds(), { maxZoom: 17, padding: [40, 40] });
+  tijdschuif(map);
+
+  const lat = punt?.point.lat, lon = punt?.point.lon;
+  blokBeeldbank(rm);
+  blokTerm('Bibliotheek', 'Elastic-service Bibliotheek (rce/bibliotheek-elastic), op rijksmonumentnummer', BRONNEN.find(b => b.key === 'bib'), 'bibliotheek-elastic', rm);
+  blokTerm('Monumenten in Nederland', 'Elastic-service monumenten-in-nederland, passages die het monument noemen', BRONNEN.find(b => b.key === 'mon'), 'monumenten-in-nederland', rm, true);
+  if (lat != null) omgeving(map, lat, lon);
+}
+
+// Een plek zonder eigen object (een klik op de kaart, of een treffer met alleen een ligging): alles rond dat punt.
+async function toonPlek(lat, lon) {
+  $('scherm').replaceChildren($('t-object').content.cloneNode(true));
+  const kop = $('objectkop');
+  const map = maakKaart('objectkaart');
+  kiesbalk(map);
+  const laag = L.featureGroup().addTo(map);
+  tekenGeometrie(laag, { kind: 'punt', point: { lat, lon } }, '#154273', `Plek ${r5(lat)}, ${r5(lon)}`);
+  map.setView([lat, lon], 16);
+  kop.replaceChildren(
+    el('h1', null, `Plek ${r5(lat)}, ${r5(lon)}`),
+    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Monumenten in de buurt staan in het blok “In de buurt”, met een link naar hun eigen objectscherm.'));
+  tijdschuif(map);
+  omgeving(map, lat, lon);
+}
+
+// Alles wat op een punt hangt: oude kaarten, gemeente door de tijd, OGC API, in de buurt, kaartlagen.
+function omgeving(map, lat, lon) {
+  oudeKaarten(map, lat, lon);
+  blokTijd(lat, lon, map);
+  blokOgc(lat, lon);
+  blokBuurt(lat, lon);
+  blokLagen(lat, lon, map);
+  blokAlleLagen(lat, lon);
+}
+
+// Archeologische vindplaats zonder monument: vondstlocatie uit CHO (via de Elastic-service Erfgoed-ceo), en RADAR en
+// BoneInfo via het waarnemingsnummer uit Archis. Ligging: de geleende geometrie uit CHO, anders het punt uit RADAR of BoneInfo
+// (de vondstlocatie zelf heeft in CHO vaak geen geometrie).
+async function toonVondst(id, wn) {
+  $('scherm').replaceChildren($('t-object').content.cloneNode(true));
+  const kop = $('objectkop');
+  const map = maakKaart('objectkaart');
+  kiesbalk(map);
+  const laag = L.featureGroup().addTo(map);
+  const erfgoed = BRONNEN.find(b => b.key === 'erfgoed'), radar = BRONNEN.find(b => b.key === 'radar'), bone = BRONNEN.find(b => b.key === 'bone');
+  const uri = `https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/vondstlocatie/${id}`;
+  const p = 'https://linkeddata cultureelerfgoed nl/def/ceo-elastic#';
+  const term = (bron, def) => ({ size: 20, track_total_hits: true, query: { term: { [`https://linkeddata cultureelerfgoed nl/def/${def}#waarnemingsnummer`]: String(wn) } } });
+  const [cho, rad, bon] = await Promise.all([
+    elastic('Kennisregistratie: vondstlocatie', erfgoed.pad, { size: 1, query: { ids: { values: [uri] } } }).catch(() => null),
+    wn ? elastic(`Plantenresten: waarnemingsnummer ${wn}`, radar.pad, term(radar, 'radar-elastic')).catch(() => null) : null,
+    wn ? elastic(`Dierresten: waarnemingsnummer ${wn}`, bone.pad, term(bone, 'boneinfo-elastic')).catch(() => null) : null,
+  ]);
+  const src = cho?.hits.hits[0]?._source ?? {};
+  const v = k => list(src[`${p}${k}`])[0];
+  const naam = [v('locatienaam'), v('woonplaatsnaam')].filter(x => x && x !== '-').join(', ') || `Vondstlocatie ${id}`;
+  let geom = mapGeometryFor(src), herkomst = geom ? (geom.geleend ? 'geleende geometrie uit CHO (onderzoeksgebied)' : 'geometrie uit CHO') : null;
+  for (const [r, wat] of [[rad, 'punt uit RADAR'], [bon, 'punt uit BoneInfo']]) {
+    if (geom) break;
+    const h = r?.hits.hits.find(x => geometryFor(x._source));
+    if (h) { geom = geometryFor(h._source); herkomst = `${wat} (waarnemingsnummer ${wn})`; }
+  }
+  kop.replaceChildren(
+    el('h1', null, naam),
+    el('p', 'sub', `Vondstlocatie ${id}`, wn ? ` · waarnemingsnummer ${wn}` : '', v('gemeente') ? ` · gemeente ${v('gemeente')}` : '', ' · ', link(uri, 'in de LDV')),
+    el('p', 'bronregel', herkomst ? `Ligging: ${herkomst}.` : 'Geen ligging gevonden.'));
+  if (!geom) return;
+  tekenGeometrie(laag, geom, '#d35400', naam);
+  if (geom.kind === 'vlak') tekenGeometrie(laag, { kind: 'punt', point: geom.point }, '#d35400', naam);
+  map.fitBounds(laag.getBounds(), { maxZoom: 16, padding: [40, 40] });
+  tijdschuif(map);
+  // RADAR en BoneInfo op het waarnemingsnummer
+  for (const [r, bron, titel] of [[rad, radar, 'Plantenresten (RADAR)'], [bon, bone, 'Dierresten (BoneInfo)']]) {
+    const b = blok(titel, `Elastic-service ${bron.dienst}, op waarnemingsnummer ${wn} (Archis)`);
+    if (!r) { b.inhoud.replaceChildren(el('p', 'leeg', 'niet opgevraagd')); continue; }
+    b.zet(r.hits.total.value);
+    const ul = el('ul');
+    for (const h of r.hits.hits.slice(0, 8)) { const k = bron.kaart(h._source); ul.append(el('li', null, link(k.link, kort(k.titel, 120)), k.sub ? el('div', 'bronregel', k.sub) : '', k.tekst ? el('div', 'bronregel', kort(k.tekst, 160)) : '')); }
+    b.inhoud.replaceChildren(r.hits.hits.length ? ul : el('p', 'leeg', 'geen records met dit waarnemingsnummer'));
+  }
+  omgeving(map, geom.point.lat, geom.point.lon);
+}
+
+async function blokBeeldbank(rm) {
+  const b = blok('Beeldbank', 'SPARQL op rce/afbeeldingen, via het rijksmonumentnummer (foto’s, tekeningen, prenten)');
+  const pad = `?id sdo:propertyID "rijksmonumentnummer" ; sdo:value "${rm}" . ?m sdo:identifier ?id . ?w sdo:about ?m .`;
+  try {
+    const [[telling], rijen] = await Promise.all([
+      sparql('Beeldbank: aantal', 'rce/afbeeldingen', `${SDO}SELECT (COUNT(DISTINCT ?w) AS ?n) WHERE { ${pad} }`),
+      // Eerst 24 beelden kiezen (subquery), dan pas de details: sorteren over alle beelden met hun details duurde
+      // bij Dordrecht (1.170 beelden) 20 s, zo 0,2 s. Op jaar sorteren doet de pagina zelf.
+      sparql('Beeldbank: beelden', 'rce/afbeeldingen', `${SDO}SELECT ?w ?naam ?thumb ?datum ?maker ?licentie ?url WHERE {
+  { SELECT DISTINCT ?w ?thumb WHERE { ${pad} ?w sdo:image/sdo:thumbnailUrl ?thumb . } LIMIT 24 }
+  OPTIONAL { ?w sdo:name ?naam } OPTIONAL { ?w sdo:dateCreated ?datum } OPTIONAL { ?w sdo:creator/sdo:name ?maker }
+  OPTIONAL { ?w sdo:license ?licentie } OPTIONAL { ?w sdo:url ?url }
+}`),
+    ]);
+    b.zet(telling?.n);
+    const per = new Map();
+    for (const r of rijen) if (!per.has(r.w)) per.set(r.w, r);
+    const jaarVan = r => (/^(1[5-9]\d\d|20\d\d)/.exec(r.datum ?? '') ?? [])[1];
+    const fotos = el('div', 'fotos');
+    for (const r of [...per.values()].sort((a, c) => (jaarVan(a) ?? '9999').localeCompare(jaarVan(c) ?? '9999')).slice(0, 12)) {
+      if (!jaarVan(r)) r.datum = null;
+      const img = el('img'); img.src = r.thumb; img.alt = r.naam ?? ''; img.loading = 'lazy';
+      const lic = /by-sa/.test(r.licentie ?? '') ? 'CC BY-SA' : r.licentie ? 'licentie' : 'geen licentie';
+      fotos.append(el('figure', null, link(r.url, img), el('figcaption', null, `${r.datum ?? 'z.d.'}${r.maker ? `, ${r.maker}` : ''}; RCE, ${lic}`)));
+    }
+    b.inhoud.replaceChildren(per.size ? fotos : el('p', 'leeg', 'geen beelden'));
+  } catch (e) { b.fout(e); }
+}
+
+async function blokTerm(titel, regel, bron, def, rm, breed) {
+  const b = blok(titel, regel, breed);
+  try {
+    const d = await elastic(`${titel}: RM ${rm}`, bron.pad, { size: 8, track_total_hits: true, query: { term: { [`https://linkeddata cultureelerfgoed nl/def/${def}#rijksmonumentnummer`]: String(rm) } } });
+    b.zet(d.hits.total.value);
+    const ul = el('ul');
+    for (const h of d.hits.hits) {
+      const k = bron.kaart(h._source);
+      ul.append(el('li', null, link(k.link, kort(k.titel, 140)), k.sub ? el('div', 'bronregel', k.sub) : '', breed && k.tekst ? el('p', 'tekst', kort(k.tekst, 400)) : ''));
+    }
+    b.inhoud.replaceChildren(d.hits.hits.length ? ul : el('p', 'leeg', 'niets gevonden'));
+  } catch (e) { b.fout(e); }
+}
+
+// ---------------------------------------------------------------- oude kaarten
+// Twee bronnen: Allmaps (gegeorefereerde scans uit collecties: Bonnebladen, Waterstaatskaart; index oude-kaarten.json,
+// tegels van de Allmaps Tile Server) en de historische rasterkaarten op de RCE-GeoServer (WMS). Of een GeoServer-kaart
+// op deze plek iets toont, test de pagina live met een klein proefbeeld (de omvang in de capabilities is te grof).
+const AllmapsLaag = L.TileLayer.extend({
+  createTile(coords, done) {
+    const img = document.createElement('img'); img.alt = '';
+    fetch(this.getTileUrl(coords)).then(res => {
+      if (res.headers.get('X-Allmaps-Error')) throw new Error(res.headers.get('X-Allmaps-Error-Message') ?? 'fout');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.blob();
+    }).then(blob => {
+      const url = URL.createObjectURL(blob);
+      img.onload = () => { URL.revokeObjectURL(url); done(null, img); };
+      img.onerror = () => { URL.revokeObjectURL(url); done(new Error('geen beeld'), img); };
+      img.src = url;
+    }).catch(e => done(e, img));
+    return img;
+  },
+});
+
+async function dekkingVan(blob) {
+  const bmp = await createImageBitmap(blob);
+  const c = new OffscreenCanvas(bmp.width, bmp.height), ctx = c.getContext('2d');
+  ctx.drawImage(bmp, 0, 0);
+  const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+  let vol = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 0) vol++;
+  return vol / (d.length / 4);
+}
+
+async function geoServerKaarten(lat, lon) {
+  const lagen = await call({ bron: 'Kaartlagen van de RCE (lagen.json)', soort: 'Index', url: 'lagen.json', tel: d => d.length });
+  const kandidaten = lagen.filter(l => !l.w && !l.b && l.bb && ['door de tijd', 'erfgoed en structuren'].includes(l.g)
+    && !l.n.startsWith('paleogeografischekaarten:') && l.bb[0] <= lon && lon <= l.bb[2] && l.bb[1] <= lat && lat <= l.bb[3]);
+  const d = 0.004, goed = [];
+  await Promise.all(kandidaten.map(async l => {
+    const ws = l.n.split(':')[0];
+    const q = new URLSearchParams({ service: 'WMS', version: '1.3.0', request: 'GetMap', layers: l.n, styles: '', crs: 'EPSG:4326',
+      bbox: `${lat - d},${lon - d * 1.6},${lat + d},${lon + d * 1.6}`, width: '128', height: '128', format: 'image/png', transparent: 'true' });
+    try {
+      const blob = await call({ bron: `${l.t} (proefbeeld)`, soort: 'WMS', url: `${GEO}/${ws}/ows?${q}`, binair: true, stil: true, timeout: 20000 });
+      if (await dekkingVan(blob) > 0.02) goed.push({ soort: 'geoserver', laag: l.n, ws, titel: l.t.replace(/_/g, ' ').replace(/ kaart relict.*$/, ''), jaar: /(1[5-9]\d\d|20\d\d)/.exec(l.t)?.[1], collectie: 'RCE-GeoServer (WMS)' });
+    } catch { /* staat in het paneel */ }
+  }));
+  return goed;
+}
+
+async function oudeKaarten(map, lat, lon) {
+  const vak = $('oudekaart');
+  let laag = null, dekking = 0.85;
+  try {
+    const [index, geo] = await Promise.all([
+      call({ bron: 'Allmaps-index (oude-kaarten.json)', soort: 'Index', url: 'oude-kaarten.json', tel: d => d.kaarten.length }),
+      geoServerKaarten(lat, lon),
+    ]);
+    const allmaps = kaartenOp(index, lat, lon).map(k => ({ ...k, soort: 'allmaps' }));
+    const lijst = [...allmaps, ...geo].sort((a, b) => (a.jaar ?? 9999) - (b.jaar ?? 9999));
+    if (!lijst.length) { vak.replaceChildren(el('p', 'leeg', 'Geen oude kaarten op deze plek (Allmaps en RCE-GeoServer).')); return; }
+    const knoppen = el('div', 'knoppen'), bron = el('span', 'bronregel');
+    const schuif = el('input'); Object.assign(schuif, { type: 'range', min: 0, max: 100, value: dekking * 100 });
+    schuif.addEventListener('input', () => { dekking = schuif.value / 100; laag?.setOpacity(dekking); });
+    const kies = async (k, knop) => {
+      knoppen.querySelectorAll('button').forEach(b => b.classList.toggle('gekozen', b === knop && !b.classList.contains('gekozen')));
+      if (laag) { map.removeLayer(laag); laag = null; }
+      if (!knop.classList.contains('gekozen')) { bron.textContent = ''; return; }
+      if (map.getZoom() < 14 || map.getZoom() > 16) map.setView([lat, lon], 15);
+      if (k.soort === 'allmaps') {
+        const [x0, y0, x1, y1] = k.bbox;
+        laag = new AllmapsLaag(tegels(k.id), { maxNativeZoom: 18, maxZoom: 19, zIndex: 3, opacity: dekking, bounds: [[y0, x0], [y1, x1]] }).addTo(map);
+        bron.replaceChildren(`${k.collectie} via Allmaps · `, link(viewerUrl(k.id), 'hele kaart in Allmaps'));
+        // Eén tegel ook via het paneel, zodat de aanroep naar de Allmaps Tile Server zichtbaar is.
+        call({ bron: `Allmaps: ${k.titel}${k.jaar ? ` (${k.jaar})` : ''}`, soort: 'Allmaps', url: tegelOp(k.id, lat, lon), binair: true }).catch(() => {});
+      } else {
+        laag = L.tileLayer.wms(`${GEO}/${k.ws}/wms`, { layers: k.laag, styles: '', format: 'image/png', transparent: true, opacity: dekking, zIndex: 3 }).addTo(map);
+        bron.replaceChildren(`${k.laag}, RCE-GeoServer (WMS)`);
+      }
+    };
+    for (const k of lijst) {
+      const knop = el('button', null, `${k.jaar ?? 'z.j.'} ${k.titel}`, el('small', null, k.collectie));
+      knop.type = 'button';
+      knop.addEventListener('click', () => kies(k, knop));
+      knoppen.append(knop);
+    }
+    vak.replaceChildren(
+      el('div', 'regel', el('strong', null, `Oude kaart (${lijst.length})`), el('label', null, 'dekking ', schuif), bron),
+      knoppen,
+      el('span', 'bronregel', `${allmaps.length} uit Allmaps (gegeorefereerde scans), ${geo.length} van de RCE-GeoServer; klik nogmaals om uit te zetten.`));
+  } catch (e) { vak.replaceChildren(el('p', 'foutmelding', `Oude kaarten: ${e.message}`)); }
+}
+
+// OGC API Features bij PDOK: de beschermde gebieden van de RCE (rijksmonumenten, gezichten, werelderfgoed; INSPIRE).
+const OGC = 'https://api.pdok.nl/rce/beschermde-gebieden-cultuurhistorie/ogc/v1';
+async function blokOgc(lat, lon) {
+  const b = blok('Beschermd (OGC API, PDOK)', 'api.pdok.nl/rce/beschermde-gebieden-cultuurhistorie: OGC API Features, collecties met vlakken en punten (INSPIRE)');
+  const d = 0.0005, bbox = `${lon - d},${lat - d},${lon + d},${lat + d}`;
+  try {
+    const delen = await Promise.all(['rce_inspire_polygons', 'rce_inspire_points'].map(c =>
+      call({ bron: `OGC API: ${c}`, soort: 'OGC', url: `${OGC}/collections/${c}/items?f=json&limit=20&bbox=${bbox}`, accept: 'application/geo+json', tel: j => j.numberReturned ?? j.features?.length })));
+    const per = new Map();
+    for (const f of delen.flatMap(j => j.features ?? [])) {
+      const p = f.properties, sleutel = p.ci_citation ?? p.localid;
+      if (!per.has(sleutel)) per.set(sleutel, p);
+    }
+    b.zet(per.size);
+    const soort = ns => ({ 'nlps-rijksmonumenten': 'rijksmonument', 'nlps-werelderfgoed': 'werelderfgoed', 'nlps-gezichten': 'stads- of dorpsgezicht' }[ns] ?? ns);
+    const ul = el('ul');
+    for (const p of per.values()) {
+      const rm = /monumenten\/(\d+)$/.exec(p.ci_citation ?? '')?.[1];
+      ul.append(el('li', null, link(p.ci_citation, `${soort(p.namespace)}${rm ? ` ${rm}` : ''}${p.text ? `: ${p.text}` : ''}`),
+        el('div', 'bronregel', `aangewezen ${p.legalfoundationdate ?? '?'} · stand ${(p.versionid ?? '').slice(0, 10)}`), rm ? objectLink(rm) : ''));
+    }
+    b.inhoud.replaceChildren(per.size ? ul : el('p', 'leeg', 'niets op dit punt'), el('p', 'bronregel', 'Let op: elk object bij PDOK heeft een eigen versiedatum (“stand”); die kan jaren oud zijn.'));
+  } catch (e) { b.fout(e); }
+}
+
+// In welke gemeente lag dit punt? Grenzen 1812-2021 (Virtuoso, geof:sfIntersects), daarna de herindelingen.
+async function blokTijd(lat, lon, map) {
+  const b = blok('Gemeente door de tijd', 'rce/gemeentegeschiedenis: punt-in-grens op de Virtuoso-service, herindelingen via SPARQL; klik een jaar om die grens te tekenen');
+  let getekend = null;
+  try {
+    const { grenzen, keten } = await puntDoorDeTijd(lat, lon);
+    if (!grenzen.length) { b.inhoud.replaceChildren(el('p', 'leeg', 'Het punt valt in geen enkele grens (vereenvoudigde grenzen; kust of rivier).')); return; }
+    // Opeenvolgende grenzen van dezelfde gemeente samen
+    const groepen = [];
+    for (const g of grenzen) { const laatst = groepen.at(-1); if (laatst?.naam === g.naam) laatst.grenzen.push(g); else groepen.push({ naam: g.naam, gem: g.gem, grenzen: [g] }); }
+    b.zet(groepen.length + keten.filter(r => !groepen.some(g => g.naam === r.naarNaam)).length);
+    const ul = el('ul');
+    for (const gr of groepen) {
+      const jaren = gr.grenzen.map(g => {
+        const knop = el('button', 'jaar', g.jaar);
+        knop.type = 'button';
+        knop.title = `Grens van ${gr.naam} vanaf ${g.jaar} tekenen`;
+        knop.addEventListener('click', async () => {
+          knop.disabled = true;
+          try {
+            const wkt = await grens(g.a);
+            const geom = geometryFor({ [WKT]: [wkt] });
+            if (getekend) map.removeLayer(getekend);
+            getekend = L.featureGroup().addTo(map);
+            tekenGeometrie(getekend, geom, '#154273', `Gemeente ${gr.naam}, grens vanaf ${g.jaar}`);
+            map.fitBounds(getekend.getBounds(), { padding: [20, 20] });
+          } finally { knop.disabled = false; }
+        });
+        return knop;
+      });
+      const zoek = el('a', 'naar-object', `→ zoek alles onder gemeente ${gr.naam}, door de tijd`);
+      zoek.href = `#zoek=${encodeURIComponent(`gemeente ${gr.naam}`)}`;
+      ul.append(el('li', null, el('strong', null, gr.naam), ' grenzen ', jaren, el('div', null, zoek)));
+    }
+    for (const r of keten) ul.append(el('li', null, `${(r.datum ?? '').slice(0, 10)}: ${r.vanNaam} ${TYPE_LABEL[r.type] ?? r.type} `, el('strong', null, r.naarNaam)));
+    b.inhoud.replaceChildren(ul, el('p', 'bronregel', 'Het jaartal is het jaar waarin een grens inging; hij geldt tot de volgende. Na 2021 alleen herindelingen (TOOI), geen grenzen.'));
+  } catch (e) { b.fout(e); }
+}
+
+async function blokBuurt(lat, lon) {
+  const b = blok('In de buurt (± 250 m)', 'Elastic-services, geo_shape-zoekvraag op een vak rond het monument');
+  const d = 0.0036;
+  const vak = { geo_shape: { [WKT]: { shape: { type: 'envelope', coordinates: [[lon - d * 1.6, lat + d], [lon + d * 1.6, lat - d]] }, relation: 'intersects' } } };
+  const lijst = el('div');
+  b.inhoud.replaceChildren(lijst);
+  let totaal = 0;
+  await Promise.all(['akb', 'bone', 'radar', 'erfgoed'].map(async key => {
+    const bron = BRONNEN.find(x => x.key === key);
+    const vak2 = el('div', null, el('strong', null, bron.naam), ' ', el('span', 'bronregel', 'zoeken…'));
+    lijst.append(vak2);
+    try {
+      const r = await elastic(`${bron.naam}: in de buurt`, bron.pad, { size: 4, track_total_hits: true, query: vak });
+      totaal += r.hits.total.value; b.zet(totaal);
+      const ul = el('ul');
+      for (const h of r.hits.hits) { const k = bron.kaart(h._source); ul.append(el('li', null, link(k.link, kort(k.titel ?? h._id, 120)), k.sub ? el('div', 'bronregel', k.sub) : '', k.rm ? objectLink(k.rm) : '', dansKnop(k))); }
+      vak2.replaceChildren(el('strong', null, bron.naam), ' ', el('span', 'bronregel', `${nl(r.hits.total.value)} treffers`), ul);
+    } catch (e) { vak2.replaceChildren(el('strong', null, bron.naam), el('p', 'foutmelding', e.message)); }
+  }));
+}
+
+async function blokLagen(lat, lon, map) {
+  const b = blok('Kaartlagen op dit punt', `RCE-geodiensten (WFS, ${SELECTIE.length} gekozen lagen), met punt-in-vlaktoets in de browser`, true);
+  const tabel = el('table', 'lagen');
+  b.inhoud.replaceChildren(tabel);
+  const groepen = new Map();
+  for (const s of SELECTIE) {
+    if (!groepen.has(s.groep)) { const kop = el('tr', 'groep', el('th', null, s.groep)); kop.firstChild.colSpan = 2; tabel.append(kop); groepen.set(s.groep, kop); }
+  }
+  let gevonden = 0;
+  const rijen = SELECTIE.map(s => {
+    const tr = el('tr', null, el('td', null, s.label), el('td', 'bronregel', '…'));
+    // na de laatste rij van de groep invoegen
+    let na = groepen.get(s.groep);
+    while (na.nextSibling && !na.nextSibling.classList.contains('groep')) na = na.nextSibling;
+    na.after(tr);
+    return [s, tr];
+  });
+  await Promise.all(rijen.map(async ([s, tr]) => {
+    const cel = tr.lastChild;
+    try {
+      const props = await wfsOpPunt(s.laag, lat, lon, { bron: s.label });
+      if (!props.length) { cel.textContent = '—'; return; }
+      gevonden++; b.zet(gevonden);
+      cel.className = '';
+      // dubbele regels (aangrenzende vlakken met dezelfde legenda) één keer tonen
+      const uniek = [...new Map(props.map(p => [s.tekst(p) || generiek(p), p])).entries()].slice(0, 2);
+      cel.replaceChildren(...uniek.flatMap(([tekst, p], i) => [i ? '; ' : '', s.link?.(p) ? link(s.link(p), tekst) : tekst]));
+      if (s.minuutplan) {
+        minuutplanKeten(props[0].CODE, cel);
+        // het blad van het minuutplan als omtrek op de kaart
+        if (props[0].__geom && map) L.geoJSON(props[0].__geom, { style: { color: '#7a4b00', weight: 2, dashArray: '6 4', fill: false } })
+          .bindTooltip(`minuutplan ${props[0].CODE} (1811-1832)`).addTo(map);
+      }
+    } catch (e) { cel.textContent = `fout: ${e.message}`; }
+  }));
+}
+
+// Minuutplan-keten: WFS geeft het inventarisnummer, rce/afbeeldingen geeft het beeld.
+async function minuutplanKeten(code, cel) {
+  try {
+    const [r] = await sparql(`Minuutplan ${code} in de beeldbank`, 'rce/afbeeldingen', `${SDO}SELECT ?w ?naam ?thumb ?url WHERE {
+  GRAPH <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/minuutplans> {
+    ?id sdo:propertyID "inventarisnummer" ; sdo:value "${code}" . ?w sdo:identifier ?id .
+    OPTIONAL { ?w sdo:image/sdo:thumbnailUrl ?thumb } OPTIONAL { ?w sdo:url ?url } OPTIONAL { ?w sdo:name ?naam } }
+} LIMIT 1`);
+    if (!r) return;
+    const img = el('img'); img.src = r.thumb; img.alt = `minuutplan ${code}`; img.style.cssText = 'height:90px;display:block;margin-top:4px;border-radius:3px';
+    cel.append(el('div', null, link(r.url, r.thumb ? img : 'in de beeldbank'), el('span', 'bronregel', `via rce/afbeeldingen (${code})`)));
+  } catch { /* zichtbaar in het paneel */ }
+}
+
+function blokAlleLagen(lat, lon) {
+  const b = blok('Alle kaartlagen van de RCE op dit punt', 'services.rce.geovoorziening.nl: 348 lagen via WFS, de rest via WMS GetFeatureInfo; 8 afgeschermde lagen overgeslagen', true);
+  const knop = el('button', 'knop', 'Doorzoek alle 497 kaartlagen op dit punt');
+  knop.type = 'button';
+  const stand = el('span', 'voortgang');
+  const tabel = el('table', 'lagen');
+  b.inhoud.replaceChildren(el('p', null, knop, ' ', stand), tabel);
+  knop.addEventListener('click', async () => {
+    knop.disabled = true;
+    let n = 0, met = 0, fouten = 0;
+    const perGroep = new Map();
+    const t0 = performance.now();
+    const mislukt = [];
+    const info = await alleLagen(lat, lon, (l, props, fout) => {
+      n++; if (fout) { fouten++; mislukt.push(`${l.n}: ${fout.message}`); }
+      if (props.length) {
+        met++; b.zet(met);
+        if (!perGroep.has(l.g)) { const kop = el('tr', 'groep', el('th', null, l.g)); kop.firstChild.colSpan = 2; tabel.append(kop); perGroep.set(l.g, kop); }
+        let na = perGroep.get(l.g);
+        while (na.nextSibling && !na.nextSibling.classList.contains('groep')) na = na.nextSibling;
+        na.after(el('tr', null, el('td', null, l.t || l.n, el('div', 'bronregel', `${l.n} · ${l.via}`)), el('td', null, kort(generiek(props[0]), 220))));
+      }
+      stand.textContent = `${n} gevraagd, ${met} met iets op het punt${fouten ? `, ${fouten} fouten` : ''}`;
+    });
+    stand.textContent = `${info.gevraagd} lagen gevraagd in ${(Math.round((performance.now() - t0) / 100) / 10).toLocaleString('nl-NL')} s: ${met} met iets op het punt${fouten ? `, ${fouten} fouten` : ''}; ${info.afgeschermd} afgeschermd.`;
+    if (mislukt.length) b.inhoud.append(el('details', null, el('summary', 'bronregel', `${mislukt.length} lagen gaven een fout`), el('pre', 'bronregel', mislukt.sort().join('\n'))));
+  });
+}
+
+function tijdschuif(map) {
+  let overlay = null;
+  const schuif = $('tijd'), label = $('tijd-label');
+  schuif.max = TIJDLAGEN.length;
+  schuif.value = TIJDLAGEN.length;
+  schuif.addEventListener('input', () => {
+    const i = Number(schuif.value);
+    if (overlay) { map.removeLayer(overlay); overlay = null; }
+    if (i >= TIJDLAGEN.length) { label.textContent = 'nu'; return; }
+    const t = TIJDLAGEN[i];
+    label.textContent = t.label;
+    // Het landschap is pas op regioschaal leesbaar (en de WMS tekent op straatniveau niets).
+    if (map.getZoom() > 12) map.setZoom(12);
+    overlay = L.tileLayer.wms(`${GEO}/${t.ws}/wms`, { layers: t.laag, styles: '', format: 'image/png', transparent: true, opacity: 0.65, attribution: 'RCE, paleogeografische kaarten' }).addTo(map);
+  });
+}
+
+// ---------------------------------------------------------------- schaal
+async function toonSchaal() {
+  $('scherm').replaceChildren($('t-schaal').content.cloneNode(true));
+  const vak = $('tellingen');
+  const telling = (wat, waar, belofte) => {
+    const getal = el('div', 'getal', '…');
+    vak.append(el('div', 'telling', getal, el('div', 'wat', wat), el('div', 'waar', waar)));
+    belofte.then(n => { getal.textContent = nl(n); }).catch(() => { getal.textContent = '—'; });
+  };
+  for (const bron of BRONNEN) telling(`${bron.naam}`, `Elastic ${bron.dienst}`, elastic(`${bron.naam}: totaal`, bron.pad, { size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}) }).then(d => d.hits.total.value));
+  telling('rijksmonumenten in de kennisregistratie', 'SPARQL rce/cho', sparql('Telling rijksmonumenten', 'rce/cho', `${CEO}SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { ?s a ceo:Rijksmonument }`).then(r => r[0].n));
+  telling('zaakkoppelingen (ceo:heeftZaak)', 'SPARQL rce/cho', sparql('Telling zaakkoppelingen', 'rce/cho', `${CEO}SELECT (COUNT(*) AS ?n) WHERE { ?s ceo:heeftZaak ?z }`).then(r => r[0].n));
+  telling('kaartlagen bij de RCE-geodiensten, zonder test- en bewerkingslagen', 'inventaris van 23 november (lagen.json)', fetch('lagen.json').then(r => r.json()).then(l => l.length));
+}
+
+// ---------------------------------------------------------------- voorbeelden
+// De vijftien voorbeelden als vaste links (voorbeelden.json, uit het voorbeeldendoc van 20 november). De inhoud komt
+// pas bij het openen live uit de bronnen; hier staat alleen waar je heen gaat en wat je laat zien.
+async function toonVoorbeelden() {
+  $('scherm').replaceChildren($('t-voorbeelden').content.cloneNode(true));
+  const vak = $('voorbeeldlijst');
+  const { voorbeelden } = await fetch('voorbeelden.json').then(r => r.json());
+  const href = (a, h, t) => { a.href = h; a.textContent = t; return a; };
+  const soortLabel = { hoofdvoorbeeld: 'hoofdvoorbeeld', monument: 'monument en kunst', archeologie: 'archeologie' };
+  for (const v of voorbeelden) {
+    const links = el('p', 'links');
+    const obj = v.object.rm ? href(el('a'), `#rm=${v.object.rm}`, `objectscherm (RM ${v.object.rm})`)
+      : href(el('a'), `#vondst=${v.object.vondst},${v.object.wn}`, `objectscherm (vondstlocatie ${v.object.vondst})`);
+    links.append(obj);
+    for (const z of v.zoek) links.append(' · ', href(el('a'), `#zoek=${encodeURIComponent(z)}`, `zoek “${z}”`));
+    if (v.tijd) links.append(' · ', href(el('a'), `#zoek=${encodeURIComponent(`gemeente ${v.tijd}`)}`, `gemeente ${v.tijd} door de tijd`));
+    vak.append(el('article', `voorbeeld ${v.soort}`,
+      el('h2', null, el('span', 'nr', v.nr || '★'), ' ', v.titel, ' ', el('span', 'label-soort', soortLabel[v.soort] ?? v.soort)),
+      el('p', null, v.zin), el('p', 'demo', el('strong', null, 'Demomoment: '), v.demo), links));
+  }
+}
+
+// ---------------------------------------------------------------- routering
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const [scherm, waarde] = h.includes('=') ? [h.slice(0, h.indexOf('=')), h.slice(h.indexOf('=') + 1)] : [h, ''];
+  const objectscherm = ['rm', 'vondst', 'plek'].includes(scherm);
+  window.scrollTo(0, 0); // elk scherm begint bovenaan
+  document.querySelectorAll('.kop nav a').forEach(a => a.classList.toggle('actief', a.dataset.scherm === (objectscherm ? 'object' : scherm || 'zoek')));
+  if (objectscherm) onthoudObject(`#${scherm}=${waarde}`);
+  if (scherm === 'rm' && /^\d+$/.test(waarde)) return toonObject(waarde);
+  if (scherm === 'vondst' && /^\d+(,\d+)?$/.test(waarde)) { const [id, wn] = waarde.split(','); return toonVondst(id, wn); }
+  if (scherm === 'plek' && /^-?[\d.]+,-?[\d.]+$/.test(waarde)) { const [lat, lon] = waarde.split(',').map(Number); return toonPlek(lat, lon); }
+  if (scherm === 'voorbeelden') return toonVoorbeelden();
+  if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
+  // Achter de demo, niet in het menu: status van de API's en datakwaliteit.
+  if (scherm === 'status') return toonStatus($('scherm'));
+  if (scherm === 'kwaliteit') return toonKwaliteit($('scherm'));
+  if (scherm === 'schaal') return toonSchaal();
+  return toonZoek(scherm === 'zoek' && waarde ? waarde : 'tempels Elst');
+}
+
+$('toon-verkeer').addEventListener('change', e => document.body.classList.toggle('zonder-verkeer', !e.target.checked));
+$('verkeer-wis').addEventListener('click', clearLog);
+onLog(tekenVerkeer);
+window.addEventListener('hashchange', route);
+route();

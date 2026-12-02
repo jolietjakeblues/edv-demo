@@ -1,0 +1,51 @@
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v2).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v3).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v4).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v5).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v6).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v7).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v8).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v9).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v10).docx
+LDV-demo stuurgroep 17 december - notitie voor Ruben (v11).docx
+mail-elena-zaakid.docx
+mail-ruben-demo.docx
+
+# Alle Word-documenten (notities, voorbeelden, mails) en hun tijdelijke bestanden: die staan als document online, niet in git
+*.docx
+~$*
+
+# Illustraties voor de notitie, deels schermafdrukken van anderen (LAYRS, omslag van een DANS-rapport).
+# Met / ervoor: alleen de map in de hoofdmap, niet elastic/afbeeldingen/ (de projectie voor de beeldbank).
+/afbeeldingen/
+
+# Foutlijsten voor de beheerders van de bronnen (Adlib, beeldbank): niet op GitHub
+/fouten/
+
+# Lokale instellingen van Claude Code (startconfiguraties, met een lokaal testwachtwoord)
+.claude/
+
+# Secrets: nooit in git (online staan ze als Worker-secret, lokaal in de Windows-gebruikersvariabelen)
+.dev.vars*
+.env*
+*.pem
+*.key
+
+# Uitvoer van wrangler, Node en Python
+.wrangler/
+node_modules/
+__pycache__/
+*.pyc
+
+# Gegenereerde testuitvoer van de zoekprojecties (test_construct.py) en meetbestanden van de geodiensten
+elastic/*/uit/
+geodiensten/lagen.json
+geodiensten/punt_*.json
+geodiensten/gfi_*.json
+
+# Editor en besturingssysteem
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

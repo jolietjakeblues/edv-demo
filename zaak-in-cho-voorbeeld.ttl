@@ -1,0 +1,65 @@
+# Voorbeeld: zaakidentificatie aan een kennisregistratie in rce/cho
+# (niet elke zaak is een Archis-zaak; de nummers komen uit verschillende RCE-processen)
+#
+# Regel voor de ETL:
+#   1. Elke kennisregistratie met een zaakId (beide extracten, elk soort kennis):
+#        <kennisregistratie-URI> ceo:heeftZaak <…/cho-kennis/id/zaak/{zaakId}>
+#   2. Elke zaak één keer:
+#        <…/cho-kennis/id/zaak/{zaakId}> a zo:Zaak ; zo:zaakidentificatie "{zaakId}"
+#   3. Geen omgekeerde triples; de andere richting is ^ceo:heeftZaak.
+#   De zaak komt niet op het object zelf: per kennisregistratie kan het een andere zaak zijn.
+#
+# Graph: https://linkeddata.cultureelerfgoed.nl/graph/instanties-rce
+#
+# Termen:
+#   ceo:heeftZaak                        (CEO, domein Kennisregistratie)
+#   zo:Zaak, zo:zaakidentificatie        (Zaak Ontologie: zaak.ttl in github.com/cultureelerfgoed/CEO, dataset rce/zaak)
+# Niet gebruiken: ceo:hoortBijZaak en ceo:isKennisregistratieVanZaak (voorstel: laten vervallen).
+#
+# Let op: de CEO noemt als bereik van ceo:heeftZaak <https://linkeddata.cultureelerfgoed.nl/def/zo#Zaak> (hekje);
+# de Zaak Ontologie gebruikt sinds april 2024 <https://linkeddata.cultureelerfgoed.nl/def/zo/Zaak> (schuine streep).
+# Dit voorbeeld gebruikt de schuine streep; het bereik in de CEO moet worden rechtgezet.
+
+@prefix ceo: <https://linkeddata.cultureelerfgoed.nl/def/ceo#> .
+@prefix zo:  <https://linkeddata.cultureelerfgoed.nl/def/zo/> .
+
+# --- Voorbeeld 1: onderzoeksgebied 10072078 (Voorburg), extract archis ------------
+#   kennisregistratie 10145238  typeKennis Omschrijving  zaakId 4580731100
+
+# Bestaat al in rce/cho (ongewijzigd, ter oriëntatie):
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/archeologischonderzoeksgebied/10072078>
+    a ceo:ArcheologischOnderzoeksgebied ;
+    ceo:heeftKennisregistratie <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/omschrijving/10145238> .
+
+# Nieuw:
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/omschrijving/10145238>
+    ceo:heeftZaak <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4580731100> .
+
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4580731100>
+    a zo:Zaak ;
+    zo:zaakidentificatie "4580731100" .
+
+# --- Voorbeeld 2: rijksmonument 14948, Hervormde Kerk Elst (choId 59284), extract rest
+#   kennisregistratie 196994  typeKennis Omschrijving  zaakId 4622779100
+#   kennisregistratie 147472  typeKennis Functie       zaakId 4484933001
+
+# Bestaat al in rce/cho (ongewijzigd, ter oriëntatie):
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/rijksmonument/59284>
+    a ceo:Rijksmonument ;
+    ceo:heeftKennisregistratie <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/omschrijving/196994> ,
+                               <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/functie/147472> .
+
+# Nieuw:
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/omschrijving/196994>
+    ceo:heeftZaak <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4622779100> .
+
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/functie/147472>
+    ceo:heeftZaak <https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4484933001> .
+
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4622779100>
+    a zo:Zaak ;
+    zo:zaakidentificatie "4622779100" .
+
+<https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/zaak/4484933001>
+    a zo:Zaak ;
+    zo:zaakidentificatie "4484933001" .

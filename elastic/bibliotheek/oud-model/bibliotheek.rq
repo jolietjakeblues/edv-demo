@@ -1,0 +1,97 @@
+# Bibliotheek-zoekprojectie: één document per record (schema:Book in graph/bib, het oude model),
+# voor de TriplyDB-Elasticsearch-service "Bibliotheek" op dataset rce/bibliotheek-elastic.
+#
+# Waarom het oude model: het nieuwe model (graphs/books en graphs/article) mist 43% van de
+# catalogus en de helft van de monumentkoppelingen. Zie ../../bibliotheek-nieuw-model.md.
+#
+# Zelfde recept als RADAR en AKB: één UNION-blok per veld. De CHT- en ABR 2-labels staan al als
+# graph in rce/bibliotheek (geïmporteerd op 17 november 2026). Alleen Nederlandse labels.
+# Doelproperties in de namespace bibliotheek-elastic: (be:).
+
+PREFIX schema: <https://schema.org/>
+PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
+PREFIX ceo:    <https://linkeddata.cultureelerfgoed.nl/def/ceo#>
+PREFIX be:     <https://linkeddata.cultureelerfgoed.nl/def/bibliotheek-elastic#>
+
+CONSTRUCT { ?s ?veld ?o }
+WHERE {
+  GRAPH <https://linkeddata.cultureelerfgoed.nl/graph/bib> { ?s a schema:Book }
+
+  {
+    ?s schema:name ?o .
+    BIND(be:titel AS ?veld)
+  } UNION {
+    ?s schema:description ?o .
+    BIND(be:omschrijving AS ?veld)
+  } UNION {
+    ?s schema:abstract ?o .
+    BIND(be:samenvatting AS ?veld)
+  } UNION {
+    # trefwoorden als tekst
+    ?s schema:keywords ?o .
+    FILTER(isLiteral(?o))
+    BIND(be:trefwoord AS ?veld)
+  } UNION {
+    # trefwoorden als begrip (CHT, ABR 2): URI
+    ?s schema:keywords ?o .
+    FILTER(isIRI(?o))
+    BIND(be:onderwerpUri AS ?veld)
+  } UNION {
+    # en het Nederlandse label
+    ?s schema:keywords ?c .
+    FILTER(isIRI(?c))
+    ?c skos:prefLabel ?o .
+    FILTER(LANG(?o) = "" || LANGMATCHES(LANG(?o), "nl"))
+    BIND(be:onderwerp AS ?veld)
+  } UNION {
+    ?s schema:spatial ?o .
+    BIND(be:plaats AS ?veld)
+  } UNION {
+    ?s schema:author/schema:name ?o .
+    BIND(be:auteur AS ?veld)
+  } UNION {
+    ?s schema:publisher/schema:name ?o .
+    BIND(be:uitgever AS ?veld)
+  } UNION {
+    ?s schema:isPartOf/schema:name ?o .
+    BIND(be:reeks AS ?veld)
+  } UNION {
+    ?s schema:datePublished ?d .
+    BIND(STR(?d) AS ?o)
+    BIND(be:jaar AS ?veld)
+  } UNION {
+    # "20." of "XII, 240 p." -> alleen het eerste getal
+    ?s schema:numberOfPages ?p .
+    BIND(REPLACE(STR(?p), "^\\D*(\\d+).*$", "$1") AS ?o)
+    FILTER(REGEX(?o, "^\\d+$"))
+    BIND(be:paginas AS ?veld)
+  } UNION {
+    ?s schema:isbn ?i .
+    BIND(STR(?i) AS ?o)
+    BIND(be:isbn AS ?veld)
+  } UNION {
+    ?s schema:bookEdition ?o .
+    BIND(be:editie AS ?veld)
+  } UNION {
+    ?s schema:volumeNumber ?v .
+    BIND(STR(?v) AS ?o)
+    BIND(be:deel AS ?veld)
+  } UNION {
+    # catalogusnummer; bij archeologische rapporten is dit ook het AKB-nummer
+    ?s schema:identifier ?i .
+    BIND(STR(?i) AS ?o)
+    BIND(be:catalogusnummer AS ?veld)
+  } UNION {
+    ?s schema:sameAs ?o .
+    BIND(be:catalogus AS ?veld)
+  } UNION {
+    # digitaal bestand; de bron codeert de schuine strepen als %5C, die zetten we recht
+    ?s schema:url ?u .
+    BIND(REPLACE(STR(?u), "%5C", "/", "i") AS ?o)
+    BIND(be:bestand AS ?veld)
+  } UNION {
+    ?s ceo:rijksmonumentnummer ?r .
+    BIND(STR(?r) AS ?o)
+    BIND(be:rijksmonumentnummer AS ?veld)
+  }
+}

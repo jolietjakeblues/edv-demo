@@ -1,0 +1,160 @@
+# LDV-demo: de demopagina
+
+Kale demopagina voor de stuurgroep van 17 december 2026. De demo is **intern**: voor de architecten en de projectmanager (besluit van de gebruiker, 1 december). Daarom mag de interne Rijkscollectie erin. Hij doorzoekt met één vraag alle Elastic-services van de LDV,
+toont per rijksmonument wat de bronnen weten, en laat in het paneel **API-verkeer** elke aanroep zien: methode, URL, query
+of body, status, duur, aantal treffers, het ruwe antwoord en "kopieer als curl". De website slaat zelf niets op. Alle aangeroepen diensten staan CORS toe; alleen de interne Rijkscollectie en de PDF's van DANS lopen via proxyroutes van de eigen server (zie hieronder).
+
+Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:4180. In de Claude-app heet de configuratie `ldv-demo`.
+
+## Schermen
+
+| Scherm | Adres | Wat het aanroept |
+|---|---|---|
+| Zoeken | `#zoek=tempels Elst` | zeven Elastic-services tegelijk: Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
+| Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
+| Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt, kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
+| Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
+| Schaal | `#schaal` | live tellingen: totalen van de zes Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
+
+Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 2000) als WMS over de kaart.
+
+**Een object kiezen** (na de vraag "waarom is onder Object alleen Elst?", 2 december): het menu "Object" gaat naar het laatst geopende object (onthouden in `sessionStorage`; eerst de kerk van Elst). Bovenaan elk objectscherm staat een keuzebalk: een rijksmonumentnummer, een van de vijftien voorbeelden, of een klik op de kaart (popup "alles over deze plek"). Elke zoektreffer met een ligging maar zonder monumentnummer heeft een link naar het objectscherm van die plek; ook de popups op de zoekkaart. Elk scherm heeft bovenaan een korte uitleg met een link naar `#hulp`.
+
+## Rijkscollectie via de proxy (`/api/rk`)
+
+`rce/rijkscollectie-rce` is intern: de Elastic-service geeft zonder TriplyDB-token "Not found or unauthorized", en het token mag niet in de browser. De lokale server (`server.mjs`) heeft daarom één proxyroute, naar het voorbeeld van de Worker in `C:\AI\elastic-rijkscollectie`:
+
+- `POST /api/rk` stuurt de zoekvraag door naar `rijkscollectie-rce-elastic/_search` en voegt het token toe uit de omgevingsvariabele `TRIPLY_TOKEN` (de Windows-gebruikersvariabele). Het token komt niet in een antwoord, een log of het paneel API-verkeer.
+- Alleen POST, body hoogstens 256 kB, `size` hoogstens 500; zonder token geeft de route 503.
+- De index bevat naast werken ook personen, plaatsen en mediaobjecten als losse documenten. De zoekkolom filtert op werken (alleen die hebben `sdDatePublished`; een filter op het type werkt niet, dat veld is als tekst geanalyseerd) en haalt makers en thumbnails per zoekvraag op met één `ids`-aanroep.
+- Gemeten op 1 december: 134.165 werken; "molen Wijk bij Duurstede" geeft 11 werken, waaronder de etsen van Willem Witsen (1907-1908); "Elst" geeft 8, waaronder "Boerderijen bij Elst" en portretten van Maria Anna Sya van der Elst (zoeken op naam).
+- **Online:** dezelfde route in een Cloudflare Worker, met het token als secret en een inlogpagina (zoals `elastic-rijkscollectie`), ook al is de demo intern. Nog niet gebouwd; deploy alleen met akkoord. De DANS-PDF's gaan via dezelfde Worker (DANS levert ze als download en zonder CORS).
+
+## DANS-rapporten op de vindplek (`dans.js`, `/api/dans/...`)
+
+AKB-rapporten met een DANS-DOI hebben een knop "open het rapport op de vindplek (DANS)": op het zoekscherm, en op het objectscherm in "in de buurt" (daar met de laatste zoekvraag).
+
+- **Proxy in `server.mjs`.** De API van het Data Station Archaeology geeft geen CORS-header en levert een bestand via een 303 naar de objectstore van SURF, als download. De server:
+  - `GET /api/dans/files?doi=10.17026/dans-…`: titel en de PDF's van de dataset (id, naam, grootte, besloten);
+  - `GET /api/dans/pdf/<id>`: volgt de doorverwijzing (alleen naar `objectstore.surf.nl`) en geeft het bestand inline door, met `Range` (206), zodat de browser alleen de stukken ophaalt die hij nodig heeft;
+  - `HEAD /api/dans/pdf/<id>`: type en grootte.
+  - Niets wordt opgeslagen of gecachet.
+- **Zoeken in de PDF.** pdf.js 3.11.174 (cdnjs) leest de tekst van elke pagina en telt de zoekwoorden. Woorden uit de titel van het rapport (meestal de plaats) tellen niet mee: "tempels Elst" zoekt naar "tempel". De PDF opent bij de eerste vermelding en springt na het tellen naar de pagina met de meeste vermeldingen; een inhoudsopgave of voorwoord gaat achteraan. Knoppen tonen de acht pagina's met de meeste vermeldingen. Elke sprong is een nieuw iframe (de PDF-viewer van Chrome negeert een gewijzigd `#page`).
+- **Gemeten op 1 december**, Elst-rapport (ZAR 31, DANS-ZRP-6RNN, 250 pagina's, 64 MB): "tempel" 448 keer op 100 pagina's, alle pagina's doorzocht in ongeveer 16 s; de PDF opent op pagina 150 (25 vermeldingen: tempel II, de monumentale tempels, het tempelterrein). Een rapport van 33 pagina's: 0,5 s.
+- **Online:** dezelfde routes in de Worker (samen met de Rijkscollectie).
+
+## Online zetten (Cloudflare Worker, `worker/worker.js`, `wrangler.jsonc`)
+
+Online draait de demo als Cloudflare Worker op `ldv-demo.<subdomein>.workers.dev`, naar het voorbeeld van `C:\AI\elastic-rijkscollectie`. De Worker draait vóór de statische bestanden (`run_worker_first`):
+
+- **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging; `/logout` meldt af. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
+- **Dezelfde proxyroutes als `server.mjs`**: `/api/rk` (Rijkscollectie, token als secret), `/api/dans/files`, `/api/dans/pdf/<id>`.
+- **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
+- **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
+- **Secrets**: `AUTH_USER`, `AUTH_PASS`, `TRIPLY_TOKEN`. Zonder secrets geeft de Worker 503 op alles (dicht, niet open).
+
+Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, `#status` 26 × in orde, geen CSP-fouten): de startconfiguratie `ldv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
+
+Deployen (zelf doen; vraagt een Cloudflare-login):
+
+```powershell
+cd C:\AI\demo\site
+npx wrangler login
+npx wrangler secret put AUTH_USER
+npx wrangler secret put AUTH_PASS
+npx wrangler secret put TRIPLY_TOKEN
+npx wrangler deploy
+```
+
+`wrangler secret put` vraagt de waarde zelf; het token komt zo niet in een bestand of in de geschiedenis van de shell. Een nieuw wachtwoord (`secret put AUTH_PASS`) maakt alle sessies ongeldig.
+
+## Achter de demo: status en datakwaliteit (`status.js`)
+
+Twee pagina's die niet in het menu staan, naar het voorbeeld van de Databeheer Cockpit LDV (`C:\AI\projects\databeheer-cockpit-ldv`). Elke meting loopt via `call()` en staat dus ook in het paneel API-verkeer; "opnieuw meten" doet alles opnieuw.
+
+- **`#status`**, de API's (24 metingen, ongeveer 2 s):
+  - de zes Elastic-services: draait de service (TriplyDB-services-API), loopt hij achter op zijn dataset (`outOfSync`), wanneer geladen, aantal documenten en duur van een telling;
+  - zes SPARQL-ingangen met een ASK-vraag, waaronder de Virtuoso-service van de gemeentegeschiedenis;
+  - geodiensten en kaarten bij de kerk van Elst: WFS (minuutplan), WMS (kaartbeeld, beoordeeld op type, niet op grootte), OGC API van PDOK, één Allmaps-tegel, één thumbnail van images.memorix.nl (als `<img>`, zonder query-parameter: met `?t=` weigert memorix het beeld);
+  - acht datasets in de LDV: triples, graphs, laatste update en de vlag `hasDataQualityIssues` van TriplyDB.
+  - Traag = meer dan 3 s.
+- **`#kwaliteit`**, bekende fouten in de bronnen, live geteld waar dat kan (stand 1 december):
+
+| Bron | Meting | Stand 1 december | Verwacht |
+|---|---|---|---|
+| Beeldbank | plaatsen van kaarten met meer dan één provincie | 4 | 0 na de volgende oogst (ETL-fix gemeentecode) |
+| Beeldbank | monumentnummers die niet bestaan of complexnummers zijn | 41 nummers, 371 objecten (20 november, niet live) | melden |
+| Bibliotheek | koppelingen naar het ABR-begrip dat niet bestaat | 435 | melden bij Adlib |
+| Bibliotheek | onderwerpen zonder label | 17 (cht 12, bw 3, abr 1, aot 1) | |
+| Bibliotheek | Elastic in de pas met de bron | 337.297 = 337.297 | gelijk |
+| AKB | bestanden met een kapotte link | 22.193 van 22.193 (503) | PDF's via DANS |
+| Gemeentegeschiedenis | nieuwe gemeenten met een eigen grens | 1 van 5 | 5 van 5 na laden van de omzetting van 1 december |
+| Geodiensten | waterlopen per jaar geven alle jaren | 12 jaren in de laag van 2000 | 1; melden |
+| PDOK | versiedatum van de beschermde gebieden (steekproef 1.000) | 2019-07 tot 2026-11 | info |
+
+## De vijftien voorbeelden (`#voorbeelden`, `voorbeelden.json`)
+
+Elst en de veertien voorbeelden uit het voorbeeldendoc (20 november), elk met een link naar het objectscherm, één of twee
+zoekvragen en de zoekset "gemeente … door de tijd". De inhoud komt pas bij het openen live uit de bronnen.
+
+- Negen monumenten openen op rijksmonumentnummer (`#rm=…`).
+- De vijf archeologische vindplaatsen openen op `#vondst=<vondstlocatie>,<waarnemingsnummer>`: de vondstlocatie uit CHO (via Erfgoed-ceo), RADAR en BoneInfo op het waarnemingsnummer uit Archis. De ligging: de geleende geometrie uit CHO (alleen Valkenburg heeft die), anders het punt uit RADAR of BoneInfo; de vondstlocaties zelf hebben in CHO geen geometrie.
+- Getest op 1 december, alle vijftien: de aantallen kloppen met het doc (bv. Wijk bij Duurstede 43 beelden en 2 bibliotheekrecords, Valkhof 326 en 13, Dordrecht 1.170 en 31 en geen koppeling met Monumenten in Nederland; Valkenburg 4 RADAR-sites en 17 BoneInfo-clusters), en gemeente door de tijd geeft dezelfde rijtjes als het doc.
+
+**Grenzen in de gemeentegeschiedenis:** gemeentegeschiedenis.nl hangt de eerste grens van een nieuwe gemeente aan het document van een voorganger, met de naam van de nieuwe gemeente: "Elst, 2001" heet Overbetuwe, "Graafstroom, 2013" heet Molenwaard, "Leek, 2019" heet Westerkwartier, "Sneek, 2011" heet Súdwest-Fryslân. Daarom hebben Overbetuwe en Westerkwartier zelf geen grenzen. De omzetting (`C:\AI\gemeentegeschiedenis-plato`) neemt die naam over op de grensattestatie (`plato:attests_name`); de pagina gebruikt die naam, niet de gemeente waar de attestatie over gaat. Op 1 december is de omzetting aangepast: 157 van zulke grenzen staan nu bij de opvolger (Overbetuwe 2001, Molenwaard 2013, Westerkwartier 2019). Werkt in de LDV pas na het opnieuw laden van `data/gemeentegeschiedenis.trig` en het bijwerken van de Virtuoso-service; de pagina werkt met beide versies.
+
+**Beeldbank sneller:** eerst 24 beelden kiezen in een subquery, dan de details; sorteren over alle beelden met details duurde bij Dordrecht 20 s, nu 0,2 s.
+
+## Oude kaarten en OGC API (objectscherm)
+
+- **Oude kaart**, onder de tijdschuif: alle oude kaarten op het punt, op jaar, met een schuif voor de dekking. Twee bronnen:
+  - **Allmaps**: gegeorefereerde scans uit collecties; welke kaarten er zijn staat in `oude-kaarten.json` (5.302 kaarten, overgenomen uit `C:\AI\elastic-ceo\web`, gemaakt op 21 oktober). Het beeld komt als tegels van de Allmaps Tile Server. Bij de kerk van Elst: Bonneblad 511 uit 1871, 1890, 1900, 1903, 1907, 1920 en 1931 (TU Delft) en vier bladen van de Waterstaatskaart (UB Utrecht).
+  - **RCE-GeoServer**: de historische rasterkaarten (WMS zonder WFS): Atlas van de wederopbouw (1930, 1970, 2010), historische kaarten van de Waddenzee (1584-1799), paleohoogte (T0-T3), KLD-kaart. De omvang in de capabilities is te grof (Groningse en Amsterdamse kaarten "liggen" volgens de bbox ook over Elst), dus de pagina vraagt per kandidaat een proefbeeld van 128 × 128 op en neemt alleen kaarten met meer dan 2% beeld. Bij Elst: t0-t3 paleohoogte en de KLD-kaart.
+- **Minuutplan**: het blad uit de WFS (`misc:Minuutplanbegrenzingen`) staat als gestippelde omtrek op de kaart; de scan zelf staat in de beeldbank (`rce/afbeeldingen`), niet in Allmaps.
+- **OGC API Features (PDOK)**: `https://api.pdok.nl/rce/beschermde-gebieden-cultuurhistorie/ogc/v1`, collecties `rce_inspire_polygons` en `rce_inspire_points` (INSPIRE: rijksmonumenten, gezichten, werelderfgoed; CORS `*`). Bij de kerk van Elst: RM 14947, 14948, 531051 en de Neder-Germaanse Limes. **Elk object heeft een eigen versiedatum** (`versionid`): bij Elst november 2021, elders tot december 2024 (steekproef van 1.000 punten op de pagina `#kwaliteit`). De RCE-GeoServer zelf heeft geen OGC API (`/ogc/...` geeft 404).
+
+## Gemeente door de tijd (`tijd.js`)
+
+Live uit `rce/gemeentegeschiedenis` (PLATO-model; graphs `gemeentegeschiedenis` 1812-2021, `tooi` voor de herindelingen
+daarna, `identiteit` als koppeling).
+
+- **Zoeken op `gemeente <naam>`** (bv. `#zoek=gemeente Overbetuwe`): de pagina maakt eerst een zoekset. Die bestaat uit de gemeente, haar opvolgers tot nu (samengevoegd, opgenomen, opgevolgd, verdeeld; niet de losse gebiedsoverdrachten) en de gemeenten die samen in de huidige zijn opgegaan. Daarna zoekt hij in elke bron op al die namen. Bij elke treffer staat welke naam erin voorkomt, met de naam van nu ("Valburg: gemeente tot 2001, nu Overbetuwe"). Gemeten: gemeente Elst of Overbetuwe geeft Elst, Overbetuwe, Heteren en Valburg; BoneInfo dan 38 in plaats van alleen de records onder Overbetuwe. Gemeente Molenaarsgraaf geeft Graafstroom (1986), Molenwaard (2013) en Molenlanden (2019), plus Giessenlanden.
+- **Objectscherm, blok "Gemeente door de tijd"**: in welke gemeente het punt lag, per grens (1812-2021), en waarin die gemeente daarna opging. Een klik op een jaar tekent die grens op de kaart. Kerk van Elst: grenzen van Elst uit 1812, 1818, 1967, 1974, 1998 en 2001, en op 1 januari 2001 samengevoegd tot Overbetuwe (die zelf geen grenzen in de dataset heeft).
+- **Welke ingang:** alles via de gewone SPARQL-ingang (Speedy, 0,05 s per query), behalve de punt-in-grensquery (`geof:sfIntersects`), die alleen op de Virtuoso-service werkt (0,1 s). Zet de gemeente direct in het patroon (`VALUES`): een `FILTER(?van = ?x)` achteraf liet de Virtuoso-service vastlopen (503, 1 december).
+- **Nog niet:** gelijknamige gemeenten (`Bergen_NH`, `Bergen_Li`) worden alleen op de exacte schrijfwijze gevonden; woonplaatsen (twee keer Elst: Overbetuwe en Rhenen) worden nog niet onderscheiden; gemeenten die pas na 2021 zijn ontstaan staan alleen in `tooi` en worden op naam nog niet gevonden.
+
+Zoekvraag: losse woorden worden `woord1 AND woord2`. Niet via `default_operator: AND`: dan moeten alle woorden in één
+veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in de plaats (0 in plaats van 15 treffers).
+
+## Gemeten op 1 december 2026 (Elst, RM 14948)
+
+- "tempels Elst": kennisregistratie 6 (Grote Kerk bovenaan), Monumenten in Nederland 2, AKB 14, bibliotheek 15, dierresten 5, plantenresten 1.
+- Objectscherm: 64 beelden, 2 bibliotheekrecords, 1 passage in Monumenten in Nederland, 61 treffers in de buurt, 27 van 27 gekozen kaartlagen met een waarde, minuutplan MIN05055I02 met beeld.
+- Alle kaartlagen: 489 bevraagd in ongeveer 45 s (6 tegelijk), 70 met iets op het punt, 1 fout (een Saba-laag), 8 afgeschermd.
+
+## Bekende punten
+
+- **Bronfout geodiensten:** elke jaarlaag `paleogeografischekaarten:paleogeografie_waterlopen_<jaar>` geeft via WFS alle 12 jaren terug (26 MB per aanroep, de hele landelijke kaart). Onder belasting weigert de server dan met HTTP 400. De pagina houdt alleen het jaar van de laag over, en vraagt een laag die via WFS mislukt opnieuw op via WMS GetFeatureInfo. Te melden bij de beheerder van de geodiensten.
+- Elke WFS/WMS-aanroep: eerst `{workspace}/ows`; bij een fout na een halve seconde het algemene `/ows`.
+- Nog niet gebouwd: beeldbank als Elastic-bron (wacht op de oogst). De Worker is gebouwd en lokaal getest, nog niet gedeployed.
+- Veel zoeksets tegelijk (vijftien parallel) geven 503 bij de SPARQL-ingang van `rce/gemeentegeschiedenis`; in de demo loopt er steeds één.
+- Het paneel API-verkeer tekent met `setTimeout`, niet met `requestAnimationFrame`: die loopt niet in een verborgen tabblad.
+
+## Bestanden
+
+| Bestand | Wat |
+|---|---|
+| `index.html`, `style.css` | pagina en opmaak; Leaflet 1.9.4 van unpkg (met SRI), kaart van PDOK |
+| `app.js` | de drie schermen en het paneel API-verkeer |
+| `api.js` | elke aanroep: duur, status, treffers, time-out, curl |
+| `bronnen.js` | de Elastic-services en hoe een treffer eruitziet |
+| `kaartlagen.js` | WFS/WMS op een punt, punt-in-vlak, de gekozen lagen en de reeks met alle lagen |
+| `tijd.js` | gemeente door de tijd: zoekset, punt door de tijd, grens tekenen |
+| `status.js` | de pagina's `#status` en `#kwaliteit` |
+| `dans.js` | een DANS-rapport openen op de pagina met het zoekwoord |
+| `worker/worker.js`, `wrangler.jsonc`, `.assetsignore` | de Cloudflare Worker voor online (inlog en proxyroutes) |
+| `voorbeelden.json` | de vijftien voorbeelden |
+| `oude-kaarten.js`, `oude-kaarten.json` | Allmaps: index van gegeorefereerde kaarten en de hulpfuncties (overgenomen uit `elastic-ceo`) |
+| `geo.js` | WKT naar Leaflet (overgenomen uit `C:\AI\elastic-ceo\web\geo.js`) |
+| `lagen.json` | de 497 kaartlagen uit `C:\AI\demo\geodiensten\inventaris.csv` (zonder test- en bewerkingslagen) |
+| `server.mjs` | lokale server, alleen deze bestanden |

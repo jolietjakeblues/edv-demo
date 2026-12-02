@@ -1,0 +1,100 @@
+# Afbeeldingen-zoekprojectie: één document per foto (schema:Photograph in graphs/photos van
+# rce/afbeeldingen), voor de TriplyDB-Elasticsearch-service "Afbeeldingen" op dataset
+# rce/afbeeldingen-elastic.
+#
+# LET OP, fout in de bron (20 november 2026): schema:about wijst naar
+#   …/cho-kennis/id/rijksmonument/<rijksmonumentnummer>
+# terwijl het getal in een CHO-URI het CHO-nummer is. Voorbeeld: de foto's van de Grote Kerk in
+# Dordrecht (RM 13417) hangen aan …/rijksmonument/13417, en dat is in CHO het woonhuis
+# Nassaulaan 11 (RM 17787). Deze projectie neemt daarom het getal uit de URI op als
+# rijksmonumentnummer, en de URI zelf apart als monumentUri.
+# Is de ETL hersteld (schema:about naar de echte CHO-URI), dan klopt dat getal niet meer:
+# pas dan het blok "rijksmonumentnummer" aan (zie README).
+#
+# Zelfde recept als RADAR en AKB: één UNION-blok per veld.
+# Doelproperties in de namespace afbeeldingen-elastic: (fe:).
+
+PREFIX schema: <https://schema.org/>
+PREFIX fe:     <https://linkeddata.cultureelerfgoed.nl/def/afbeeldingen-elastic#>
+
+CONSTRUCT { ?s ?veld ?o }
+WHERE {
+  GRAPH <https://linkeddata.cultureelerfgoed.nl/rce/afbeeldingen/graphs/photos> {
+    ?s a schema:Photograph .
+
+    {
+      ?s schema:name ?o .
+      BIND(fe:titel AS ?veld)
+    } UNION {
+      ?s schema:description ?o .
+      BIND(fe:omschrijving AS ?veld)
+    } UNION {
+      # "1986-07" of "1955": als tekst, en het jaar apart als getal
+      ?s schema:dateCreated ?d .
+      BIND(STR(?d) AS ?o)
+      BIND(fe:datum AS ?veld)
+    } UNION {
+      ?s schema:dateCreated ?d .
+      BIND(SUBSTR(STR(?d), 1, 4) AS ?o)
+      FILTER(REGEX(?o, "^\\d{4}$"))
+      BIND(fe:jaar AS ?veld)
+    } UNION {
+      ?s schema:creator/schema:name ?o .
+      BIND(fe:fotograaf AS ?veld)
+    } UNION {
+      ?s schema:contentLocation/schema:name ?o .
+      BIND(fe:plaats AS ?veld)
+    } UNION {
+      ?s schema:contentLocation/schema:address/schema:streetAddress ?o .
+      BIND(fe:adres AS ?veld)
+    } UNION {
+      ?s schema:contentLocation/schema:address/schema:addressLocality ?o .
+      BIND(fe:woonplaats AS ?veld)
+    } UNION {
+      # onderwerp (beeldbanktermen): label en URI
+      ?s schema:about ?t .
+      ?t a schema:DefinedTerm ; schema:name ?o .
+      BIND(fe:onderwerp AS ?veld)
+    } UNION {
+      ?s schema:about ?o .
+      ?o a schema:DefinedTerm .
+      BIND(fe:onderwerpUri AS ?veld)
+    } UNION {
+      # monument zoals de bron het noemt (zie de waarschuwing bovenaan)
+      ?s schema:about ?o .
+      FILTER(STRSTARTS(STR(?o), "https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/rijksmonument/"))
+      BIND(fe:monumentUri AS ?veld)
+    } UNION {
+      # het getal uit die URI is (nu nog) het rijksmonumentnummer
+      ?s schema:about ?m .
+      FILTER(STRSTARTS(STR(?m), "https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/rijksmonument/"))
+      BIND(STRAFTER(STR(?m), "/rijksmonument/") AS ?o)
+      BIND(fe:rijksmonumentnummer AS ?veld)
+    } UNION {
+      ?s schema:image/schema:thumbnailUrl ?o .
+      BIND(fe:thumbnail AS ?veld)
+    } UNION {
+      ?s schema:image/schema:contentUrl ?o .
+      BIND(fe:beeld AS ?veld)
+    } UNION {
+      ?s schema:url ?o .
+      BIND(fe:url AS ?veld)
+    } UNION {
+      ?s schema:license ?o .
+      BIND(fe:licentie AS ?veld)
+    } UNION {
+      ?s schema:isPartOf ?c .
+      ?c a schema:Collection ; schema:name ?o .
+      BIND(fe:collectie AS ?veld)
+    } UNION {
+      ?s schema:identifier ?pv .
+      ?pv schema:propertyID ?soort ; schema:value ?w .
+      VALUES (?soort ?veld) {
+        ("inventarisnummer" fe:inventarisnummer)
+        ("beeldbank-uuid"   fe:beeldbankUuid)
+        ("priref"           fe:priref)
+      }
+      BIND(STR(?w) AS ?o)
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "service": "Bibliotheek",
+  "prefix": "bibliotheek-elastic",
+  "namespace": "https://linkeddata.cultureelerfgoed.nl/def/bibliotheek-elastic#",
+  "tekst": ["titel", "omschrijving", "samenvatting", "trefwoord", "onderwerp", "reeks"],
+  "kort": ["plaats", "auteur", "uitgever", "editie"],
+  "nummer": ["catalogusnummer", "rijksmonumentnummer", "isbn", "deel"],
+  "uri": ["catalogus", "bestand", "onderwerpUri"],
+  "getal": ["jaar", "paginas"]
+}

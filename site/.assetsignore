@@ -1,0 +1,11 @@
+# Niet als statisch bestand publiceren: alleen de pagina's, scripts, stijl en json van de demo.
+server.mjs
+worker/
+wrangler.jsonc
+package.json
+README.md
+.dev.vars*
+.wrangler/
+node_modules/
+.assetsignore
+.gitignore

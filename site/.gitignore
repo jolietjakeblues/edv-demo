@@ -1,0 +1,6 @@
+# Lokale secrets (wrangler dev): nooit in git
+.dev.vars*
+.env*
+# Wrangler/Node
+.wrangler/
+node_modules/

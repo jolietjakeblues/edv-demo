@@ -1,0 +1,161 @@
+# AKB-zoekprojectie: één document per rapport (schema:Report in akb/akb),
+# voor de TriplyDB-Elasticsearch-service "AKB" op dataset akb/akb-elastic.
+#
+# Zelfde recept als RADAR (construct/radar.rq) en BoneInfo: één UNION-blok per veld.
+# Elk blok leidt ?o af uit ?s, dus blokken vermenigvuldigen nooit met elkaar.
+# Meerdere waarden per veld worden meerdere triples; Triply maakt er een lijst van.
+#
+# Labels: een query-job ziet alleen de eigen dataset. De labels van ABR 2, het
+# referentienetwerk 2 en de CHT moeten daarom als graph in akb/akb staan
+# (importeren, zie README). Zonder die import blijven onderwerp, periode en
+# complextype leeg; de URI-velden en de eigen AKB-begrippen werken wel.
+# Alleen Nederlandse labels (of labels zonder taal).
+#
+# Doelproperties in de namespace akb-elastic: (ae:), behalve geo:asWKT.
+
+PREFIX schema: <http://schema.org/>
+PREFIX dct:    <http://purl.org/dc/terms/>
+PREFIX skos:   <http://www.w3.org/2004/02/skos/core#>
+PREFIX oa:     <http://www.w3.org/ns/oa#>
+PREFIX geo:    <http://www.opengis.net/ont/geosparql#>
+PREFIX akb:    <https://linkeddata.cultureelerfgoed.nl/def/akb/>
+PREFIX ae:     <https://linkeddata.cultureelerfgoed.nl/def/akb-elastic#>
+
+CONSTRUCT { ?s ?veld ?o }
+WHERE {
+  ?s a schema:Report .
+
+  {
+    ?s schema:name ?o .
+    BIND(ae:titel AS ?veld)
+  } UNION {
+    ?s schema:description ?o .
+    BIND(ae:omschrijving AS ?veld)
+  } UNION {
+    ?s schema:abstract ?o .
+    BIND(ae:samenvatting AS ?veld)
+  } UNION {
+    ?s schema:keywords ?o .
+    BIND(ae:trefwoord AS ?veld)
+  } UNION {
+    ?s schema:author ?o .
+    BIND(ae:auteur AS ?veld)
+  } UNION {
+    ?s schema:publisher ?o .
+    BIND(ae:uitgever AS ?veld)
+  } UNION {
+    ?s schema:locationCreated ?o .
+    BIND(ae:plaatsUitgave AS ?veld)
+  } UNION {
+    ?s schema:inLanguage ?o .
+    BIND(ae:taal AS ?veld)
+  } UNION {
+    # xsd:gYear als gewone tekst; de index template maakt er een getal van
+    ?s schema:datePublished ?d .
+    BIND(STR(?d) AS ?o)
+    BIND(ae:jaar AS ?veld)
+  } UNION {
+    ?s schema:numberOfPages ?p .
+    BIND(STR(?p) AS ?o)
+    BIND(ae:paginas AS ?veld)
+  } UNION {
+    ?s dct:identifier ?i .
+    BIND(STR(?i) AS ?o)
+    BIND(ae:akbNummer AS ?veld)
+  } UNION {
+    # nummers met een vaste soort krijgen een eigen veld
+    ?s schema:identifier ?pv .
+    ?pv schema:propertyID ?soort ; schema:value ?w .
+    VALUES (?soort ?veld) {
+      ("zaakidentificatie"       ae:zaakidentificatie)
+      ("onderzoeksmeldingnummer" ae:onderzoeksmeldingnummer)
+      ("archisnummer"            ae:archisnummer)
+      ("rijksmonumentnummer"     ae:rijksmonumentnummer)
+      ("rapportnummer"           ae:rapportnummer)
+      ("NBN"                     ae:nbn)
+    }
+    BIND(STR(?w) AS ?o)
+  } UNION {
+    # en alle nummers samen in één veld, voor zoeken op een nummer zonder soort
+    ?s schema:identifier ?pv .
+    ?pv schema:value ?w .
+    BIND(STR(?w) AS ?o)
+    BIND(ae:nummer AS ?veld)
+  } UNION {
+    ?s schema:sameAs ?o .
+    FILTER(CONTAINS(STR(?o), "doi.org"))
+    BIND(ae:doi AS ?veld)
+  } UNION {
+    ?s schema:url ?o .
+    BIND(ae:url AS ?veld)
+  } UNION {
+    ?s schema:associatedMedia/schema:contentUrl ?o .
+    BIND(ae:bestand AS ?veld)
+  } UNION {
+    ?s schema:associatedMedia/schema:name ?o .
+    BIND(ae:bestandsnaam AS ?veld)
+  } UNION {
+    ?s schema:associatedMedia/akb:linkStatus ?l .
+    BIND(STR(?l) AS ?o)
+    BIND(ae:linkStatus AS ?veld)
+  } UNION {
+    ?s dct:isPartOf ?o .
+    BIND(ae:deelVan AS ?veld)
+  } UNION {
+    # onderwerp, periode en complextype: URI en Nederlands label
+    ?s ?rel ?o .
+    VALUES (?rel ?veld) {
+      (dct:subject  ae:onderwerpUri)
+      (dct:temporal ae:periodeUri)
+      (dct:type     ae:complextypeUri)
+    }
+  } UNION {
+    ?s ?rel ?c .
+    ?c skos:prefLabel ?o .
+    FILTER(LANG(?o) = "" || LANGMATCHES(LANG(?o), "nl"))
+    VALUES (?rel ?veld) {
+      (dct:subject  ae:onderwerp)
+      (dct:temporal ae:periode)
+      (dct:type     ae:complextype)
+    }
+  } UNION {
+    ?s dct:spatial ?c .
+    ?c skos:prefLabel ?o .
+    FILTER(LANG(?o) = "" || LANGMATCHES(LANG(?o), "nl"))
+    BIND(ae:onderwerp AS ?veld)
+  } UNION {
+    # automatisch herkende begrippen (Web Annotations): URI
+    ?a oa:hasTarget ?s ; oa:hasBody ?o .
+    FILTER(!STRSTARTS(STR(?o), "https://linkeddata.cultureelerfgoed.nl/akb/id/place/"))
+    BIND(ae:begripUri AS ?veld)
+  } UNION {
+    # automatisch herkende begrippen: label
+    ?a oa:hasTarget ?s ; oa:hasBody ?b .
+    ?b skos:prefLabel ?o .
+    FILTER(LANG(?o) = "" || LANGMATCHES(LANG(?o), "nl"))
+    BIND(ae:begrip AS ?veld)
+  } UNION {
+    # herkende plaatsnamen in de tekst
+    ?a oa:hasTarget ?s ; oa:hasBody ?b .
+    FILTER(STRSTARTS(STR(?b), "https://linkeddata.cultureelerfgoed.nl/akb/id/place/"))
+    ?b schema:name ?o .
+    BIND(ae:plaatsInTekst AS ?veld)
+  } UNION {
+    # plaatsen uit de metadata (provincie, gemeente, plaats), niet de onderzoekslocatie zelf
+    ?s schema:spatialCoverage ?p .
+    FILTER NOT EXISTS { ?p a geo:Feature }
+    ?p schema:name ?o .
+    BIND(ae:plaats AS ?veld)
+  } UNION {
+    ?s schema:spatialCoverage ?o .
+    FILTER NOT EXISTS { ?o a geo:Feature }
+    BIND(ae:plaatsUri AS ?veld)
+  } UNION {
+    # geometrie van de onderzoekslocatie (vlak of punt); standaardvocabulaire, zoals bij elastic-ceo
+    ?s schema:spatialCoverage ?f .
+    ?f a geo:Feature ; geo:hasGeometry/geo:asWKT ?o .
+    # alleen WGS84: een WKT met CRS-voorvoegsel (RD, EPSG:28992) kan Elasticsearch niet lezen
+    FILTER(!STRSTARTS(STR(?o), "<"))
+    BIND(geo:asWKT AS ?veld)
+  }
+}
