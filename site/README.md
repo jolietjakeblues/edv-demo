@@ -12,7 +12,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 |---|---|---|
 | Zoeken | `#zoek=tempels Elst` | negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
-| Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt, kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
+| Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
 | Schaal | `#schaal` | live tellingen: totalen van de zes Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
 
@@ -110,6 +110,24 @@ kennisregistratie (Elastic-service Erfgoed-ceo). Zelfde aanpak als de doorzoeker
 Gemeten: gezicht Dordrecht 806 rijksmonumenten (0,5 s), 26 rapporten, 123 boeken en artikelen, 12
 muurschilderingen; werelderfgoed De Beemster 92; de grachtengordel van Amsterdam 3.352. De volledige lijst staat in de
 doorzoeker; de link staat in het vak boven de kolommen.
+
+## In de buurt op de kaart (2 december)
+
+Op het overzicht van een monument en van een plek (`#plek=51.81669,4.67022`) staat alles wat binnen ± 250 m ligt ook
+op de kaart, niet alleen in het blok "In de buurt" (`blokBuurt` en `tekenBuurt` in `app.js`):
+
+- Eén `geo_shape`-vraag per bron op hetzelfde vak (gestippeld op de kaart): de kennisregistratie (tot 1.500, met een
+  telling per klasse), de AKB, BoneInfo en RADAR (tot 500).
+- Per soort een laag met een eigen kleur, aan en uit te zetten met de lagenknop rechtsboven: rijksmonumenten,
+  archeologische terreinen, archeologisch onderzoek (kennisregistratie), rapporten (AKB), vondsten, dierresten,
+  plantenresten, en een beschermd gezicht of werelderfgoed als omtrek.
+- Een klik geeft de naam, de link naar de bron, "Bekijk overzicht" bij een rijksmonument en de DANS-knop bij een rapport.
+  Eerst worden alle vlakken getekend en dan pas de punten: een punt in een onderzoeksgebied blijft zo aanklikbaar.
+  Alles ligt onder het eigen object van het scherm.
+- Een plek opent ingezoomd op het vak en toont onder de kop in welk gezicht of werelderfgoed hij ligt.
+
+Gemeten bij `#plek=51.81669,4.67022` (Dordrecht, binnenstad): 483 rijksmonumenten, 93 onderzoeksgebieden, 21
+rapporten, 5 dierresten, 9 plantenresten en 2 gezichten op de kaart.
 
 ## Muurschilderingen (`muur.js`, 2 december)
 

@@ -244,3 +244,9 @@ a.chip:hover { text-decoration: underline; }
 .ligt-in { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .functies { margin: 8px 0; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 a.chip.aan { background: #39870c; color: #fff; border-color: #39870c; }
+
+/* In de buurt op de kaart: kleurvakje per laag in de lagenknop, en de popup */
+.leaflet-control-layers .laagkleur { display: inline-block; width: 10px; height: 10px; border: 2px solid; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.buurtpopup { max-width: 260px; }
+.buurtpopup .bronregel { margin: 2px 0 4px; }
+.buurtpopup .naar-object { display: block; margin-top: 4px; }

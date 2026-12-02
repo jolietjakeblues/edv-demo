@@ -458,10 +458,15 @@ async function toonPlek(lat, lon) {
   kiesbalk(map);
   const laag = L.featureGroup().addTo(map);
   tekenGeometrie(laag, { kind: 'punt', point: { lat, lon } }, '#154273', `Plek ${r5(lat)}, ${r5(lon)}`);
-  map.setView([lat, lon], 16);
+  map.fitBounds(buurtVak(lat, lon));
   kop.replaceChildren(
     el('h1', null, `Plek ${r5(lat)}, ${r5(lon)}`),
-    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Monumenten in de buurt staan in het blok “In de buurt”, met een link naar hun eigen objectscherm.'));
+    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Op de kaart staat wat binnen ± 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten, dier- en plantenresten. Klik erop voor de naam en het overzicht.'));
+  // In welk beschermd gezicht of werelderfgoed ligt de plek?
+  ligtIn(lat, lon).then(gebieden => {
+    if (!gebieden.length) return;
+    kop.append(el('p', 'ligt-in', el('strong', null, 'Ligt in: '), gebieden.map(g => { const a = el('a', 'chip', `${g.label} ${g.naam}: wat ligt er nog meer in? →`); a.href = `#zoek=${g.code}`; return a; })));
+  }).catch(() => {});
   tijdschuif(map);
   omgeving(map, lat, lon);
 }
@@ -471,7 +476,7 @@ function omgeving(map, lat, lon) {
   oudeKaarten(map, lat, lon);
   blokTijd(lat, lon, map);
   blokOgc(lat, lon);
-  blokBuurt(lat, lon);
+  blokBuurt(lat, lon, map);
   blokLagen(lat, lon, map);
   blokAlleLagen(lat, lon);
 }
@@ -769,25 +774,92 @@ async function blokTijd(lat, lon, map) {
   } catch (e) { b.fout(e); }
 }
 
-async function blokBuurt(lat, lon) {
-  const b = blok('In de buurt (± 250 m)', 'Elastic-services, geo_shape-zoekvraag op een vak rond het monument');
-  const d = 0.0036;
-  const vak = { geo_shape: { [WKT]: { shape: { type: 'envelope', coordinates: [[lon - d * 1.6, lat + d], [lon + d * 1.6, lat - d]] }, relation: 'intersects' } } };
+// "In de buurt": een vak van ± 250 m rond het punt (breder dan hoog, zodat het op de kaart ongeveer vierkant is).
+const BUURT_D = 0.0036;
+const buurtVak = (lat, lon) => L.latLngBounds([lat - BUURT_D, lon - BUURT_D * 1.6], [lat + BUURT_D, lon + BUURT_D * 1.6]);
+// Op de kaart krijgt elke soort een eigen kleur. Kennisregistratie per klasse; de andere bronnen als geheel.
+// achter: groot vlak (gezicht, werelderfgoed), alleen de omtrek en niet klikbaar.
+const BUURT_SOORT = {
+  Rijksmonument: { naam: 'Rijksmonumenten', kort: 'rijksmonumenten', kleur: '#c0392b' },
+  ArcheologischTerrein: { naam: 'Archeologische terreinen', kort: 'archeologische terreinen', kleur: '#6e2c00' },
+  ArcheologischComplex: { naam: 'Archeologische terreinen', kort: 'archeologische complexen', kleur: '#6e2c00' },
+  ArcheologischOnderzoeksgebied: { naam: 'Archeologisch onderzoek (kennisregistratie)', kort: 'onderzoeksgebieden', kleur: '#f39c12' },
+  Vondstlocatie: { naam: 'Vondsten en grondsporen', kort: 'vondstlocaties', kleur: '#8e44ad' },
+  Vondsten: { naam: 'Vondsten en grondsporen', kort: 'vondsten', kleur: '#8e44ad' },
+  Grondsporen: { naam: 'Vondsten en grondsporen', kort: 'grondsporen', kleur: '#8e44ad' },
+  Gezicht: { naam: 'Beschermd gezicht', kort: 'gezichten', kleur: '#2471a3', achter: true },
+  Werelderfgoed: { naam: 'Werelderfgoed', kort: 'werelderfgoed', kleur: '#2471a3', achter: true },
+  akb: { naam: 'Archeologische rapporten (AKB)' }, bone: { naam: 'Dierresten (BoneInfo)' }, radar: { naam: 'Plantenresten (RADAR)' },
+};
+
+async function blokBuurt(lat, lon, map) {
+  const b = blok('In de buurt (± 250 m)', 'Elastic-services, geo_shape-zoekvraag op een vak rond het punt; alles staat ook op de kaart');
+  const vb = buurtVak(lat, lon);
+  const vak = { geo_shape: { [WKT]: { shape: { type: 'envelope', coordinates: [[vb.getWest(), vb.getNorth()], [vb.getEast(), vb.getSouth()]] }, relation: 'intersects' } } };
   const lijst = el('div');
-  b.inhoud.replaceChildren(lijst);
+  b.inhoud.replaceChildren(map ? el('p', 'bronregel', 'Alles staat op de kaart, binnen het gestippelde vak. Rechtsboven op de kaart zet je een soort aan of uit; klik op een punt of vlak voor de naam en de link.') : '', lijst);
   let totaal = 0;
-  await Promise.all(['akb', 'bone', 'radar', 'erfgoed'].map(async key => {
+  const lagen = new Map(); // naam op de kaart → { kleur, achter, items }
+  await Promise.all(['erfgoed', 'akb', 'bone', 'radar'].map(async key => {
     const bron = BRONNEN.find(x => x.key === key);
     const vak2 = el('div', null, el('strong', null, bron.naam), ' ', el('span', 'bronregel', 'zoeken…'));
     lijst.append(vak2);
     try {
-      const r = await elastic(`${bron.naam}: in de buurt`, bron.pad, { size: 4, track_total_hits: true, query: vak });
+      const K = `https://linkeddata cultureelerfgoed nl/def/ceo-elastic#klasse`;
+      // Kennisregistratie: rijksmonumenten eerst in de lijst, en een telling per soort.
+      const body = key === 'erfgoed'
+        ? { size: 1500, track_total_hits: true, query: { bool: { filter: [vak], should: [{ constant_score: { filter: bron.voorkeur, boost: 6 } }] } }, aggs: { soort: { terms: { field: K, size: 20 } } } }
+        : { size: 500, track_total_hits: true, query: vak };
+      const r = await elastic(`${bron.naam}: in de buurt`, bron.pad, body);
       totaal += r.hits.total.value; b.zet(totaal);
+      for (const h of r.hits.hits) {
+        const geom = geometryFor(h._source);
+        if (!geom) continue;
+        const s = BUURT_SOORT[key === 'erfgoed' ? (eerste(h._source, K) ?? '').split('#').pop() : key] ?? { naam: bron.naam };
+        if (!lagen.has(s.naam)) lagen.set(s.naam, { kleur: s.kleur ?? bron.kleur, achter: s.achter, items: [] });
+        lagen.get(s.naam).items.push({ geom, bron, h });
+      }
       const ul = el('ul');
-      for (const h of r.hits.hits) { const k = bron.kaart(h._source); ul.append(el('li', null, link(k.link, kort(k.titel ?? h._id, 120)), k.sub ? el('div', 'bronregel', k.sub) : '', k.rm ? objectLink(k.rm) : '', dansKnop(k))); }
-      vak2.replaceChildren(el('strong', null, bron.naam), ' ', el('span', 'bronregel', `${nl(r.hits.total.value)} treffers`), ul);
+      for (const h of r.hits.hits.slice(0, 4)) { const k = bron.kaart(h._source); ul.append(el('li', null, link(k.link, kort(k.titel ?? h._id, 120)), k.sub ? el('div', 'bronregel', k.sub) : '', k.rm ? objectLink(k.rm) : '', dansKnop(k))); }
+      const telling = r.aggregations?.soort.buckets.length
+        ? r.aggregations.soort.buckets.map(x => { const s = x.key.split('#').pop(); return `${nl(x.doc_count)} ${BUURT_SOORT[s]?.kort ?? s}`; }).join(', ')
+        : `${nl(r.hits.total.value)} treffers`;
+      vak2.replaceChildren(el('strong', null, bron.naam), ' ', el('span', 'bronregel', telling), ul);
     } catch (e) { vak2.replaceChildren(el('strong', null, bron.naam), el('p', 'foutmelding', e.message)); }
   }));
+  if (map) tekenBuurt(map, vb, lagen);
+}
+
+// Wat in de buurt ligt op de kaart: per soort een laag, aan en uit te zetten. Eerst alle vlakken, dan alle punten:
+// bij een klik wint wat het laatst getekend is, dus een punt in een onderzoeksgebied blijft aanklikbaar. Alles ligt
+// onder het eigen object van het scherm (pane 390, onder de gewone overlay-pane 400).
+function tekenBuurt(map, vb, lagen) {
+  if (!map.getPane('gebied')) map.createPane('gebied').style.zIndex = 350;
+  if (!map.getPane('buurt')) map.createPane('buurt').style.zIndex = 390;
+  L.rectangle(vb, { pane: 'gebied', interactive: false, color: '#154273', weight: 1.5, dashArray: '5 5', fill: false }).addTo(map);
+  const canvas = L.canvas({ pane: 'buurt', padding: 0.5 });
+  // Vaste volgorde in de lagenknop (de antwoorden komen in willekeurige volgorde binnen).
+  const volgorde = ['Rijksmonument', 'ArcheologischTerrein', 'ArcheologischOnderzoeksgebied', 'akb', 'Vondstlocatie', 'bone', 'radar', 'Gezicht', 'Werelderfgoed'].map(s => BUURT_SOORT[s].naam);
+  const plaats = naam => (volgorde.indexOf(naam) + 1) || 99;
+  const groepen = [...lagen].sort(([a], [b]) => plaats(a) - plaats(b)).map(([naam, l]) => [naam, l, L.layerGroup().addTo(map)]);
+  const popup = (bron, h) => () => {
+    const k = bron.kaart(h._source);
+    // Zonder naam (veel onderzoeksgebieden): de soort en het nummer als titel.
+    const titel = k.titel && k.titel !== 'zonder naam' ? k.titel : (k.sub ?? '').split(' · ').slice(0, 2).join(' ') || h._id;
+    return el('div', 'buurtpopup', el('strong', null, link(k.link, kort(titel, 100))), k.sub ? el('div', 'bronregel', k.sub) : '', k.rm ? objectLink(k.rm) : '', dansKnop(k));
+  };
+  for (const [, l, g] of groepen) for (const { geom, bron, h } of l.items) {
+    if (geom.kind !== 'vlak') continue;
+    if (l.achter) L.polygon(geom.polygons, { pane: 'gebied', interactive: false, color: l.kleur, weight: 2, fillOpacity: 0.04 }).addTo(g);
+    else L.polygon(geom.polygons, { renderer: canvas, color: l.kleur, weight: 1.5, fillOpacity: l.naam === 'Rijksmonumenten' ? 0.35 : 0.07, bubblingMouseEvents: false }).bindPopup(popup(bron, h)).addTo(g);
+  }
+  for (const [, l, g] of groepen) for (const { geom, bron, h } of l.items) {
+    if (geom.kind === 'vlak') continue;
+    L.circleMarker([geom.point.lat, geom.point.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 1, fillColor: l.kleur, fillOpacity: 0.95, bubblingMouseEvents: false }).bindPopup(popup(bron, h)).addTo(g);
+  }
+  if (!groepen.length) return;
+  const ctl = L.control.layers(null, null, { collapsed: map.getSize().x < 560, position: 'topright' }).addTo(map);
+  for (const [naam, l, g] of groepen) ctl.addOverlay(g, `<span class="laagkleur" style="border-color:${l.kleur};background:${l.achter ? 'transparent' : l.kleur}"></span>${esc(naam)} (${nl(l.items.length)})`);
 }
 
 async function blokLagen(lat, lon, map) {
