@@ -34,6 +34,8 @@ function vraag(o, delen) {
 export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenStreng = false } = {}) {
   const o = ontleed(q);
   const stuur = async (kern, label) => {
+    // Een bron kan een voorkeur hebben (kennisregistratie: rijksmonumenten eerst).
+    if (bron.voorkeur && kern.bool) kern.bool.should = [...(kern.bool.should ?? []), { constant_score: { filter: bron.voorkeur, boost: 6 } }];
     const body = { size, track_total_hits: true, query: bron.filter ? { bool: { must: [kern], filter: [bron.filter] } } : kern };
     try { return await elastic(label, bron.pad, { ...body, highlight: HIGHLIGHT }); }
     catch { return elastic(`${label}, zonder markering`, bron.pad, body); }

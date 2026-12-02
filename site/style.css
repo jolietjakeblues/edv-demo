@@ -211,3 +211,22 @@ table.status td.toel { color: #333; }
 .details h4 { font-size: 12.5px; }
 .details h4 button, .details h4 a { margin-left: 8px; text-transform: none; letter-spacing: 0; font-size: 12.5px; color: #d7e0e6; }
 .details pre { font-size: 13px; }
+
+/* één route: zoek, kies, overzicht */
+.sr { position: absolute; left: -9999px; }
+.stappenbalk { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; font-size: 15px; }
+.stappenbalk li { padding: 5px 12px; border-radius: 16px; background: var(--wit); border: 1px solid var(--lijn); color: var(--zacht); }
+.stappenbalk li span { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: var(--lijn); color: var(--tekst); font-weight: 700; margin-right: 4px; }
+.stappenbalk li.nu { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.stappenbalk li.nu span { background: #fff; color: var(--accent); }
+a.naar-object { display: inline-block; margin-top: 6px; padding: 4px 10px; background: var(--accent); color: #fff; border-radius: 4px; text-decoration: none; font-size: 14px; font-weight: 600; }
+a.naar-object:hover { background: #0e2f52; }
+.dossierstappen.ingebed { border: 0; padding: 0; margin-top: 10px; background: none; }
+.dossierstappen.ingebed summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.dossierkern-in h2, .dossierlijst-in h2 { font-size: 16px; margin: 10px 0 6px; }
+.kop nav a[hidden] { display: none; }
+:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.kop nav a.rechts { margin-left: auto; }
+.rkform { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.rkform input { flex: 1; min-width: 160px; font-size: 15px; padding: 4px 8px; border: 1px solid var(--lijn); border-radius: 3px; }
+.fotos figcaption a { color: var(--tekst); }

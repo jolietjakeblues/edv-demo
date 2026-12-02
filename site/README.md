@@ -20,6 +20,22 @@ Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 20
 
 **Een object kiezen** (na de vraag "waarom is onder Object alleen Elst?", 2 december): het menu "Object" gaat naar het laatst geopende object (onthouden in `sessionStorage`; eerst de kerk van Elst). Bovenaan elk objectscherm staat een keuzebalk: een rijksmonumentnummer, een van de vijftien voorbeelden, of een klik op de kaart (popup "alles over deze plek"). Elke zoektreffer met een ligging maar zonder monumentnummer heeft een link naar het objectscherm van die plek; ook de popups op de zoekkaart. Elk scherm heeft bovenaan een korte uitleg met een link naar `#hulp`.
 
+## Eén route: zoek, kies, overzicht (2 december)
+
+Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp) waren niet uit te leggen. Nu is er één route, met een stappenbalk bovenaan elk scherm:
+
+1. **Zoek**: typ een naam of plaats (bijvoorbeeld "Maastricht").
+2. **Kies een treffer**: elke treffer met een monumentnummer of een ligging heeft een knop **Bekijk overzicht**. In de kolom Kennisregistratie staan rijksmonumenten bovenaan (`voorkeur` in `bronnen.js`).
+3. **Overzicht**: één pagina per monument of plek, met de kaart, het register, de beeldbank, de Rijkscollectie, rapporten/boeken/passages (het dossier, ingebed, met "via welke sleutel"), gemeente door de tijd, beschermd gebied, in de buurt en de kaartlagen.
+
+- Menu: Zoeken, Voorbeelden, Hulp, en rechts **Object** (het laatst geopende overzicht; eerst de kerk van Elst). Schaal, status en datakwaliteit staan onderaan de hulppagina.
+- Het losse dossier (`#dossier=<naam>`) blijft voor plekken die geen rijksmonument zijn (De Groote Scheere); is de beste treffer een rijksmonument, dan gaat de pagina door naar het overzicht van dat monument.
+- **Rijkscollectie op het overzicht**: een eigen blok, gezocht op naam (de Rijkscollectie hangt niet aan een monument). De zoekvraag komt uit `voorbeelden.json` (veld `rk`), anders de naam en plaats van het monument, anders de laatste zoekvraag; ze staat in een invulveld en is aan te passen. Nieuwe Kerk Delft: 13 werken.
+- **Kaart: één laag tegelijk.** De landschapsschuif en een oude kaart sluiten elkaar uit (twee kaarten over elkaar leest niemand). De zeekaarten van de GeoServer verschijnen alleen in hun eigen gebied; een egaal proefbeeld telt niet als kaart.
+- **Zoeken op naam in het overzicht** eist de plaats of gemeente van het object, en alleen in het plaatsveld van de bron ("Elst" is ook een achternaam; een "Grote Kerk" zonder ligging kan overal staan).
+- **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. Tot dan linkt de pagina naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`).
+- Kwaliteitscontrole (lijst `front-end-kwaliteitscontrole-nl.md`), hersteld: favicon en meta description toegevoegd, een `h1` op elk scherm, zichtbare focus, onbekend pad geeft 404 (was 500), geen `console.log`. Niet van toepassing voor een interne demo achter een inlog: sitemap, canonical, social preview (de pagina staat op `noindex`). Nog niet gedaan: testen op telefoon en tablet, en volledig met het toetsenbord.
+
 ## Zoeken in trappen (`zoek.js`) en het dossier (`dossier.js`), 2 december
 
 Aanleiding: "Huis de groote scheere" gaf niets uit de bibliotheek, omdat elk woord moest voorkomen en geen record "huis" bevat.

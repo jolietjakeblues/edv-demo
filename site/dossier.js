@@ -25,13 +25,18 @@ const KLASSE = { Rijksmonument: 'rijksmonument', ArcheologischOnderzoeksgebied: 
 const afstand = (a, b) => { const k = Math.cos(a.lat * Math.PI / 180); return Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * k); };
 const vak = (p, m) => { const dy = m / 111320, dx = dy / Math.cos(p.lat * Math.PI / 180); return { geo_shape: { [WKT]: { shape: { type: 'envelope', coordinates: [[p.lon - dx, p.lat + dy], [p.lon + dx, p.lat - dy]] }, relation: 'intersects' } } }; };
 
-export async function toonDossier(scherm, vraag) {
-  scherm.replaceChildren(document.getElementById('t-dossier').content.cloneNode(true));
+// ingebed = { stappen, kern, lijst }: het dossier als onderdeel van het overzicht van een rijksmonument (vraag 'rm:<nummer>').
+export async function toonDossier(scherm, vraag, ingebed = null) {
   const $ = id => document.getElementById(id);
-  $('dossier-q').value = vraag;
-  $('dossierform').addEventListener('submit', ev => { ev.preventDefault(); const v = $('dossier-q').value.trim(); if (v) location.hash = `dossier=${encodeURIComponent(v)}`; });
-  if (!vraag) return;
-  const stappen = $('dossier-stappen'), kern = $('dossier-kern'), lijst = $('dossier-lijst');
+  const rmAnker = /^rm:(\d+)$/.exec(vraag)?.[1];
+  if (!ingebed) {
+    scherm.replaceChildren(document.getElementById('t-dossier').content.cloneNode(true));
+    $('dossier-q').value = vraag;
+    $('dossierform').addEventListener('submit', ev => { ev.preventDefault(); const v = $('dossier-q').value.trim(); if (v) location.hash = `dossier=${encodeURIComponent(v)}`; });
+    if (!vraag) return;
+  }
+  const { stappen, kern, lijst } = ingebed ?? { stappen: $('dossier-stappen'), kern: $('dossier-kern'), lijst: $('dossier-lijst') };
+  const E = k => veld('ceo-elastic', k);
 
   // Een stap in "Zo is dit dossier gemaakt": titel, wat er gevraagd wordt, en na afloop de uitkomst en de duur.
   function stap(titel, wat) {
@@ -44,10 +49,12 @@ export async function toonDossier(scherm, vraag) {
   }
 
   // ---- stap 1: wat is het? De vraag in de kennisregistratie, en wat op dezelfde plek ligt hoort bij elkaar.
-  const s1 = stap('1. Wat is het?', `“${vraag}” zoeken in de kennisregistratie (Elastic Erfgoed-ceo, alle soorten objecten)`);
+  const s1 = stap('1. Wat is het?', rmAnker ? `rijksmonument ${rmAnker} opzoeken in de kennisregistratie (Elastic Erfgoed-ceo)` : `“${vraag}” zoeken in de kennisregistratie (Elastic Erfgoed-ceo, alle soorten objecten)`);
   let r1;
-  try { r1 = await zoekSoepel(bron('erfgoed'), vraag, { size: 40, naam: 'Dossier 1: kennisregistratie' }); } catch (e) { s1.fout(e); return; }
-  const E = k => veld('ceo-elastic', k);
+  try {
+    r1 = rmAnker ? { d: await elastic('Overzicht 1: het monument in de kennisregistratie', bron('erfgoed').pad, { size: 5, track_total_hits: true, query: { term: { [E('rijksmonumentnummer')]: rmAnker } } }), trap: { label: 'op rijksmonumentnummer' } }
+      : await zoekSoepel(bron('erfgoed'), vraag, { size: 40, naam: 'Dossier 1: kennisregistratie' });
+  } catch (e) { s1.fout(e); return; }
   const naarObject = h => {
     const s = h._source, k = bron('erfgoed').kaart(s), g = mapGeometryFor(s);
     return { uri: s['@id'], klasse: KLASSE[(eerste(s, E('klasse')) ?? '').split('#').pop()] ?? 'object', nummer: eerste(s, E('cultuurhistorischObjectnummer')), rm: k.rm,
@@ -58,7 +65,9 @@ export async function toonDossier(scherm, vraag) {
   if (!objecten.length) { s1.niets('niets gevonden in de kennisregistratie; probeer een andere naam, of kijk per bron'); kern.append(el('p', null, link(`#zoek=${encodeURIComponent(vraag)}`, 'Zoek deze vraag per bron →'))); return; }
   const anker = objecten.find(o => o.punt) ?? objecten[0];
   const benoemd = objecten.find(o => o.naam && o.naam !== '-') ?? anker;
-  const naam = ontleed(benoemd?.naam ?? vraag).woorden.filter(w => !/^huis$/i.test(w)).join(' ');
+  // Is de beste treffer een rijksmonument, dan is het overzicht van dat monument de plek om te zijn (met kaart).
+  if (!ingebed && anker.rm) { location.replace(`#rm=${anker.rm}`); return; }
+  const naam = ontleed(benoemd?.naam ?? (rmAnker ? '' : vraag)).woorden.filter(w => !/^huis$/i.test(w)).join(' ');
   s1.klaar(`${r1.d.hits.total.value} treffers (${r1.trap.label}); beste treffer: ${benoemd.naam ?? anker.klasse} (${anker.klasse})`);
 
   // ---- stap 1b: wat hoort erbij? Dezelfde naam in de buurt, en archeologisch onderzoek op de plek zelf.
@@ -67,10 +76,12 @@ export async function toonDossier(scherm, vraag) {
   try {
     const pad = bron('erfgoed').pad;
     const [opNaamE, opPlekE] = await Promise.all([
-      elastic('Dossier 1b: kennisregistratie op naam', pad, { size: 40, track_total_hits: true, query: { query_string: { query: `"${naam}"` } } }),
+      naam ? elastic('Dossier 1b: kennisregistratie op naam', pad, { size: 40, track_total_hits: true, query: { query_string: { query: `"${naam}"` } } }) : { hits: { hits: [] } },
       anker.punt ? elastic('Dossier 1b: kennisregistratie op de plek', pad, { size: 40, track_total_hits: true, query: vak(anker.punt, 150) }) : { hits: { hits: [] } },
     ]);
-    const dichtbij = o => !o.punt || !anker.punt || afstand(o.punt, anker.punt) <= 1000;
+    // Zelfde naam telt alleen als het object ook dichtbij ligt; een object zonder ligging kan overal zijn
+    // (een "Grote Kerk" in Haarlem kwam anders in het overzicht van Elst).
+    const dichtbij = o => (anker.punt ? !!o.punt && afstand(o.punt, anker.punt) <= 1000 : true);
     const erbij = o => { if (!groep.some(x => x.uri === o.uri)) groep.push(o); };
     objecten.filter(o => o.punt && anker.punt && afstand(o.punt, anker.punt) <= 1000).forEach(erbij);
     opNaamE.hits.hits.map(naarObject).filter(dichtbij).forEach(erbij);
@@ -97,14 +108,14 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
   // ---- kern: de objecten en de sleutels
   const chips = el('p', 'sleutels', el('strong', null, 'Sleutels: '),
     rms.map(n => el('span', 'chip k-rm', `rijksmonument ${n}`)), zaken.map(z => el('span', 'chip k-zaak', `zaak ${z}`)),
-    el('span', 'chip k-naam', `naam “${naam}”`), anker.punt ? el('span', 'chip k-plek', `ligging ${anker.punt.lat.toFixed(4)}, ${anker.punt.lon.toFixed(4)}`) : '');
+    naam ? el('span', 'chip k-naam', `naam “${naam}”`) : '', anker.punt ? el('span', 'chip k-plek', `ligging ${anker.punt.lat.toFixed(4)}, ${anker.punt.lon.toFixed(4)}`) : '');
   const ol = el('ul', 'objecten');
   for (const o of groep.slice(0, 12)) {
     ol.append(el('li', null, el('strong', null, o.naam && o.naam !== '-' ? o.naam : o.klasse), ` · ${o.klasse} ${o.rm ?? o.nummer ?? ''}${o.plaats ? ` · ${o.plaats}` : ''} · `, link(o.uri, 'LDV'),
       o.rm ? [' · ', link(`#rm=${o.rm}`, 'objectscherm')] : o.punt ? [' · ', link(`#plek=${o.punt.lat.toFixed(5)},${o.punt.lon.toFixed(5)}`, 'kaart en kaartlagen')] : '',
       (o.zaken ?? []).map(z => el('span', 'chip k-zaak', `zaak ${z}`)), o.tekst ? el('div', 'bronregel', kort(o.tekst.replace(/\s+/g, ' '), 260)) : ''));
   }
-  kern.append(el('h2', null, benoemd?.naam ?? vraag), el('p', 'bronregel', `${groep.length} objecten in de kennisregistratie${plaats ? `, ${plaats}` : ''}${groep.find(o => o.gemeente) ? ` (gemeente ${groep.find(o => o.gemeente).gemeente})` : ''}. `, link(`#zoek=${encodeURIComponent(vraag)}`, 'Dezelfde vraag per bron →')), chips, ol);
+  kern.append(el('h2', null, ingebed ? 'Wat hoort erbij' : benoemd?.naam ?? vraag), el('p', 'bronregel', `${groep.length} objecten in de kennisregistratie${plaats ? `, ${plaats}` : ''}${groep.find(o => o.gemeente) ? ` (gemeente ${groep.find(o => o.gemeente).gemeente})` : ''}. `, link(`#zoek=${encodeURIComponent(vraag)}`, 'Dezelfde vraag per bron →')), chips, ol);
 
   // ---- stap 3: met elke sleutel de bronnen bevragen. Eén onderdeel per document; "via" zegt met welke sleutel(s).
   const delen = new Map();
@@ -123,12 +134,24 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
     return d;
   };
   const frase = `"${naam}"`;
-  // Zoeken op de naam als hele zin; is de naam algemeen (meer dan 25 treffers, bv. "Grote Kerk"), dan met de plaats erbij.
+  // Zoeken op de naam als hele zin, en altijd met een plaats of gemeente van het object erbij: namen als
+  // "St. Hubertuskerk" of "Grote Kerk" komen in het hele land voor. Zonder bekende plaats alleen de naam.
+  const plaatsen = [...new Set(groep.flatMap(o => [o.plaats, o.gemeente]).filter(Boolean))].slice(0, 6);
+  const waar = plaatsen.length ? ` AND (${plaatsen.map(x => `"${x}"`).join(' OR ')})` : '';
+  // De plaats telt alleen in het plaatsveld van de bron: "Elst" is ook een achternaam (een boek over de Grote Kerk in
+  // Haarlem van een auteur Van der Elst kwam anders mee).
+  const PLAATSVELD = {
+    akb: [veld('akb-elastic', 'plaats')], bib: [veld('bibliotheek-elastic', 'plaats')],
+    mon: ['gemeente', 'kern', 'gemeenteInBoek'].map(k => veld('monumenten-in-nederland', k)),
+    bone: ['plaats', 'gemeente'].map(k => veld('boneinfo-elastic', k)), radar: [veld('radar-elastic', 'plaats')],
+  };
   async function opNaam(b, label) {
-    let d = await elastic(`${label}: naam`, b.pad, { size: 25, track_total_hits: true, query: b.filter ? { bool: { must: [{ query_string: { query: frase } }], filter: [b.filter] } } : { query_string: { query: frase } } });
-    let hoe = `naam “${naam}”`;
-    if (d.hits.total.value > 25 && plaats) { d = await elastic(`${label}: naam en plaats`, b.pad, { size: 25, track_total_hits: true, query: { query_string: { query: `${frase} AND "${plaats}"` } } }); hoe = `naam “${naam}” en plaats ${plaats}`; }
-    return { hits: d.hits.hits, hoe, totaal: d.hits.total.value };
+    if (!naam) return { hits: [], hoe: '', totaal: 0 }; // een monument zonder naam (alleen een adres): niet op naam zoeken
+    const velden = PLAATSVELD[b.key];
+    const must = [{ query_string: { query: velden || !plaatsen.length ? frase : `${frase}${waar}` } }];
+    if (velden && plaatsen.length) must.push({ bool: { should: velden.flatMap(f => plaatsen.map(x => ({ match_phrase: { [f]: x } }))), minimum_should_match: 1 } });
+    const d = await elastic(`${label}: naam${plaatsen.length ? ' en plaats' : ''}`, b.pad, { size: 25, track_total_hits: true, query: { bool: { must, filter: b.filter ? [b.filter] : [] } } });
+    return { hits: d.hits.hits, hoe: `naam “${naam}”${plaatsen.length ? ` in ${plaatsen.slice(0, 2).join(' of ')}` : ''}`, totaal: d.hits.total.value };
   }
   const opTerm = async (b, label, f, waarden) => (waarden.length ? (await elastic(label, b.pad, { size: 50, track_total_hits: true, query: { terms: { [f]: waarden } } })).hits.hits : []);
   const opPlek = async (b, label, m) => (anker.punt ? (await elastic(label, b.pad, { size: 25, track_total_hits: true, query: vak(anker.punt, m) })).hits.hits : []);
@@ -173,13 +196,13 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
       }
       return tel;
     }),
-    bronStap('3e. Rijkscollectie', 'via naam (de Rijkscollectie hangt niet aan de kennisregistratie; het is een eigen zoekbron)', async () => {
+    ingebed ? null : bronStap('3e. Rijkscollectie', 'via naam (de Rijkscollectie hangt niet aan de kennisregistratie; het is een eigen zoekbron)', async () => {
       const b = bron('rk'); const n = await opNaam(b, 'Dossier 3e: Rijkscollectie');
       const extra = n.hits.length ? await b.aanvullen(n.hits, elastic).catch(() => new Map()) : new Map();
       for (const h of n.hits) { const k = b.kaart(h._source, extra); voegToe(`rk:${h._id}`, { soort: 'kunstwerk', bron: 'Rijkscollectie', kleur: b.kleur, jaar: Number(String(eerste(h._source, 'https://schema org/temporal') ?? '').slice(0, 4)) || null, titel: k.titel, sub: k.sub, link: k.link, beeld: k.beeld }, n.hoe); }
       return n.hits.length;
     }),
-    bronStap('3f. Beeldbank', 'via rijksmonumentnummer (SPARQL op rce/afbeeldingen)', async () => {
+    ingebed ? null : bronStap('3f. Beeldbank', 'via rijksmonumentnummer (SPARQL op rce/afbeeldingen)', async () => {
       if (!rms.length) return 'geen rijksmonument in dit dossier: de beeldbank koppelt alleen op monumentnummer (zoeken op naam kan zodra de Elastic-service Afbeeldingen draait)';
       const pad = `VALUES ?nr { ${rms.map(n => `"${n}"`).join(' ')} } ?id sdo:propertyID "rijksmonumentnummer" ; sdo:value ?nr . ?m sdo:identifier ?id . ?w sdo:about ?m .`;
       const [[t], rijen] = await Promise.all([
@@ -188,7 +211,7 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
       for (const r of rijen) voegToe(`foto:${r.w}`, { soort: 'beeld', bron: 'Beeldbank', kleur: '#2c3e50', jaar: Number((/^(1[5-9]\d\d|20\d\d)/.exec(r.datum ?? '') ?? [])[1]) || null, titel: r.naam ?? 'beeld', link: r.url, beeld: r.thumb }, `rijksmonumentnummer ${r.nr}`);
       return `${nl(t?.n ?? 0)} beelden bij ${rms.length} monument(en); ${new Set(rijen.map(r => r.w)).size} getoond`;
     }),
-    bronStap('3g. Gemeente door de tijd', 'de ligging in de gemeentegrenzen van 1812 tot nu (Virtuoso, rce/gemeentegeschiedenis)', async () => {
+    ingebed ? null : bronStap('3g. Gemeente door de tijd', 'de ligging in de gemeentegrenzen van 1812 tot nu (Virtuoso, rce/gemeentegeschiedenis)', async () => {
       if (!anker.punt) return 'geen ligging bekend';
       const { grenzen, keten } = await puntDoorDeTijd(anker.punt.lat, anker.punt.lon);
       const schoon = n => String(n).replace(/\s*\[[^\]]+\]$/, '');
@@ -216,6 +239,7 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
     if (d.doi) { const k = el('button', 'dansknop', 'open het rapport (DANS)'); k.type = 'button'; k.addEventListener('click', () => openDans(d.doi, naam, d.titel)); li.append(k); }
     return li;
   };
-  lijst.append(el('h2', null, `Door de tijd (${metJaar.length})`), el('ul', 'delen', metJaar.map(regel)));
+  if (metJaar.length) lijst.append(el('h2', null, `Door de tijd (${metJaar.length})`), el('ul', 'delen', metJaar.map(regel)));
+  if (!alle.length) lijst.append(el('p', 'leeg', 'Niets gevonden in de andere bronnen.'));
   if (zonder.length) lijst.append(el('h2', null, `Zonder jaartal (${zonder.length})`), el('ul', 'delen', zonder.map(regel)));
 }

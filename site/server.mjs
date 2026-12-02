@@ -88,5 +88,5 @@ createServer(async (req, res) => {
   try {
     const body = await readFile(new URL(`./${pad}`, import.meta.url));
     res.writeHead(200, { 'Content-Type': types[extname(pad)], 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).end(body);
-  } catch { res.writeHead(500).end(); }
+  } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Niet gevonden.'); }
 }).listen(Number(process.env.PORT) || 4180, '127.0.0.1', function () { console.log(`LDV-demo: http://127.0.0.1:${this.address().port}`); });

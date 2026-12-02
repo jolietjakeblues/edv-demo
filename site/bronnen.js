@@ -5,6 +5,9 @@ const ns = def => `https://linkeddata cultureelerfgoed nl/def/${def}#`;
 const list = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const get = (src, veld) => list(src[veld]);
 const eerste = (src, veld) => get(src, veld)[0];
+// Een record tonen in de browser van de LDV. De IRI's van AKB, BoneInfo en RADAR geven op de site 404: het eerste
+// padsegment is ook een accountnaam, dus de webserver stuurt ze niet door naar de redirect-API (zie README).
+const ldv = (dataset, iri) => `https://linkeddata.cultureelerfgoed.nl/${dataset}/browser?resource=${encodeURIComponent(iri)}`;
 const kort = (s, n = 160) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // Klasse-IRI van CEO naar een leesbaar woord
@@ -18,6 +21,8 @@ export const BRONNEN = [
   {
     key: 'erfgoed', naam: 'Kennisregistratie', dienst: 'Erfgoed-ceo', pad: 'rce/erfgoed/services/Erfgoed-ceo', kleur: '#c0392b',
     uitleg: 'rijksmonumenten, archeologie, gezichten (rce/cho)',
+    // Rijksmonumenten eerst: daar kiest de zaal een monument uit.
+    voorkeur: { term: { [`${ns('ceo-elastic')}klasse`]: 'https://linkeddata.cultureelerfgoed.nl/def/ceo#Rijksmonument' } },
     kaart(src) {
       const p = ns('ceo-elastic');
       const klasse = (eerste(src, `${p}klasse`) ?? '').split('#').pop();
@@ -51,7 +56,8 @@ export const BRONNEN = [
       const p = ns('akb-elastic');
       return {
         titel: eerste(src, `${p}titel`), sub: [eerste(src, `${p}jaar`), get(src, `${p}auteur`).slice(0, 2).join('; '), eerste(src, `${p}uitgever`)].filter(Boolean).join(' · '),
-        tekst: get(src, `${p}onderwerp`).join(', '), link: src['@id'],
+        tekst: get(src, `${p}onderwerp`).join(', '), link: ldv('akb/akb', src['@id']),
+        catalogus: eerste(src, `${p}akbNummer`) && `https://catalogus.cultureelerfgoed.nl/Details/fullCatalogue/${eerste(src, `${p}akbNummer`)}`,
         doi: /10\.17026\/dans-[a-z0-9-]+/i.exec(eerste(src, `${p}doi`) ?? '')?.[0]?.toLowerCase(),
       };
     },
@@ -74,7 +80,7 @@ export const BRONNEN = [
       const p = ns('boneinfo-elastic');
       return {
         titel: `${eerste(src, `${p}titel`) ?? 'Dierresten'}: ${eerste(src, `${p}locatienaam`) ?? ''}`, sub: [eerste(src, `${p}plaats`), eerste(src, `${p}beginperiode`), eerste(src, `${p}publicatiejaar`)].filter(Boolean).join(' · '),
-        tekst: get(src, `${p}diersoort`).join(', '), link: src['@id'],
+        tekst: get(src, `${p}diersoort`).join(', '), link: ldv('archeozoologie/boneinfo', src['@id']),
       };
     },
   },
@@ -85,7 +91,7 @@ export const BRONNEN = [
       const p = ns('radar-elastic');
       return {
         titel: eerste(src, `${p}titel`), sub: [eerste(src, `${p}locatienaam`), eerste(src, `${p}plaats`), eerste(src, `${p}publicatiejaar`)].filter(Boolean).join(' · '),
-        tekst: get(src, `${p}plantnaam`).slice(0, 8).join(', '), link: eerste(src, `${p}rapportUrl`) ?? src['@id'],
+        tekst: get(src, `${p}plantnaam`).slice(0, 8).join(', '), link: eerste(src, `${p}rapportUrl`) ?? ldv('archeobotanie/radar', src['@id']),
       };
     },
   },

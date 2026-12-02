@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="description" content="Demo van de Linked Data Voorziening van de RCE: één vraag aan alle bronnen, en alles over één monument of plek in één overzicht.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23154273%27/%3E%3Ccircle cx=%2714%27 cy=%2714%27 r=%276%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273%27/%3E%3Cpath d=%27M19 19l7 7%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
   <title>LDV-demo: één vraag, alle bronnen</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -12,13 +14,11 @@
 <body>
   <header class="kop">
     <a class="merk" href="#zoek=tempels%20Elst"><strong>LDV-demo</strong> <span>één vraag, alle bronnen</span></a>
-    <nav>
+    <nav aria-label="Hoofdmenu">
       <a href="#zoek=tempels%20Elst" data-scherm="zoek">Zoeken</a>
-      <a href="#rm=14948" data-scherm="object" id="nav-object" title="Het laatst gekozen object (eerst: de kerk van Elst)">Object</a>
-      <a href="#dossier=Huis%20de%20Groote%20Scheere" data-scherm="dossier">Dossier</a>
       <a href="#voorbeelden" data-scherm="voorbeelden">Voorbeelden</a>
-      <a href="#schaal" data-scherm="schaal">Schaal</a>
       <a href="#hulp" data-scherm="hulp">Hulp</a>
+      <a href="#rm=14948" data-scherm="object" id="nav-object" class="rechts" title="Het overzicht van het laatst gekozen monument (eerst: de kerk van Elst)">Object</a>
     </nav>
     <label class="schakel"><input type="checkbox" id="toon-verkeer" checked> API-verkeer</label>
   </header>
@@ -38,7 +38,9 @@
   </div>
 
   <template id="t-zoek">
-    <p class="uitleg">Eén zoekvraag gaat tegelijk naar zeven bronnen; elke kolom is een bron. Klik bij een treffer op <strong>→ objectscherm</strong> om alles over dat monument of die plek te zien, of op een punt op de kaart. Begin met <strong>gemeente</strong> om door de tijd te zoeken (oude en nieuwe gemeentenamen). Rechts staat elke aanroep naar de bronnen. <a href="#hulp">Meer uitleg</a></p>
+    <h1 class="sr">Zoeken in alle bronnen</h1>
+    <ol class="stappenbalk" aria-label="Waar ben je"><li class="nu"><span>1</span> Zoek</li><li class="nu"><span>2</span> Kies een treffer</li><li><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
+    <p class="uitleg">Typ een naam of plaats. Elke kolom is een bron. Klik bij een treffer op <strong>Bekijk overzicht</strong>: dan krijg je één pagina met de kaart en alles wat de bronnen over dat monument of die plek weten. Rechts staat elke vraag die de pagina aan een bron stelt. <a href="#hulp">Meer uitleg</a></p>
     <section class="zoekbalk">
       <form id="zoekform">
         <input id="q" type="search" autocomplete="off" aria-label="Zoekvraag" placeholder="Zoek in alle bronnen, bv. tempels Elst">
@@ -53,19 +55,20 @@
 
   <template id="t-object">
     <form class="kiesbalk" id="kiesbalk">
-      <label>Ander object: rijksmonumentnummer <input id="kies-rm" inputmode="numeric" pattern="[0-9]+" size="8" placeholder="bv. 11872"></label>
+      <label>Ander monument: rijksmonumentnummer <input id="kies-rm" inputmode="numeric" pattern="[0-9]+" size="8" placeholder="bv. 11872"></label>
       <button type="submit">Open</button>
       <label>of een voorbeeld <select id="kies-voorbeeld"><option value="">kies…</option></select></label>
       <span class="bronregel">of klik op de kaart om een plek te openen</span>
     </form>
-    <p class="uitleg">Alles wat de bronnen weten over één monument of plek, live opgevraagd: het register, beelden, boeken, rapporten, de gemeente door de tijd, oude kaarten en kaartlagen. Onder de kaart: een schuif voor het landschap van 9000 v.Chr. tot nu en knoppen voor oude kaarten. <a href="#hulp">Meer uitleg</a></p>
+    <ol class="stappenbalk" aria-label="Waar ben je"><li><span>1</span> Zoek</li><li><span>2</span> Kies een treffer</li><li class="nu"><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
+    <p class="uitleg">Dit is het overzicht van één monument of plek, live opgevraagd bij de bronnen: het register, de kaart, beelden, rapporten en boeken, de gemeente door de tijd en de kaartlagen. Onder de kaart: een schuif voor het landschap van 9000 v.Chr. tot nu en knoppen voor oude kaarten. <a href="#hulp">Meer uitleg</a></p>
     <section class="objectkop" id="objectkop"><p class="laden">Ophalen…</p></section>
     <div class="kaartvak">
       <div id="objectkaart" class="kaart"></div>
       <div class="tijdschuif">
         <label for="tijd">Landschap: <strong id="tijd-label">nu</strong></label>
         <input id="tijd" type="range" min="0" max="13" value="13" step="1">
-        <span class="bronregel">paleogeografische kaarten, services.rce.geovoorziening.nl (WMS)</span>
+        <span class="bronregel">Eén laag tegelijk: het landschap van toen, of een oude kaart hieronder. Bron landschap: paleogeografische kaarten, RCE-geodiensten (WMS)</span>
       </div>
       <div class="oudekaart" id="oudekaart"><p class="laden">Oude kaarten zoeken…</p></div>
     </div>
@@ -89,15 +92,17 @@
   </template>
 
   <template id="t-dossier">
-    <p class="uitleg"><strong>Dossier:</strong> typ de naam van een plek, gebouw of terrein. De pagina zoekt het op in de kennisregistratie, verzamelt de sleutels (monumentnummer, zaaknummer, naam, ligging) en haalt daarmee alles op uit de andere bronnen. Bij elk onderdeel staat via welke sleutel het gevonden is. De stappen staan hieronder; de aanroepen zelf staan rechts.</p>
+    <h1 class="sr">Overzicht op naam</h1>
+    <ol class="stappenbalk" aria-label="Waar ben je"><li><span>1</span> Zoek</li><li><span>2</span> Kies een treffer</li><li class="nu"><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
+    <p class="uitleg">Overzicht op naam, voor een plek die geen rijksmonument is (bijvoorbeeld een archeologisch terrein). De pagina zoekt de naam op in de kennisregistratie, verzamelt de sleutels (zaaknummer, naam, ligging) en haalt daarmee alles op uit de andere bronnen. Bij elk onderdeel staat via welke sleutel het gevonden is. Is het een rijksmonument, dan ga je vanzelf naar het overzicht met kaart.</p>
     <section class="zoekbalk">
       <form id="dossierform">
         <input id="dossier-q" type="search" autocomplete="off" aria-label="Naam van een plek of object" placeholder="bv. Huis de Groote Scheere">
-        <button type="submit">Maak dossier</button>
+        <button type="submit">Maak overzicht</button>
       </form>
       <p class="voorbeelden">Probeer: <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a> · <a href="#dossier=Grote%20Kerk%20Elst">Grote Kerk Elst</a> · <a href="#dossier=Valkhof%20Nijmegen">Valkhof Nijmegen</a> · <a href="#dossier=Nieuwe%20Kerk%20Delft">Nieuwe Kerk Delft</a> · <a href="#dossier=Hazendonk">Hazendonk</a> · <a href="#dossier=Schokland">Schokland</a></p>
     </section>
-    <section class="dossierstappen"><h2>Zo is dit dossier gemaakt</h2><ol id="dossier-stappen"></ol></section>
+    <section class="dossierstappen"><h2>Zo is dit overzicht gemaakt</h2><ol id="dossier-stappen"></ol></section>
     <section class="dossierkern" id="dossier-kern"></section>
     <section class="dossierlijst" id="dossier-lijst"></section>
   </template>
@@ -105,38 +110,25 @@
   <template id="t-hulp">
     <section class="hulp">
       <h1>Hulp</h1>
-      <p>Deze pagina laat zien wat de Linked Data Voorziening (LDV) van de RCE mogelijk maakt: één vraag aan alle bronnen, en alles over één plek bij elkaar. De pagina slaat zelf niets op en kopieert geen data: elke treffer, elk beeld en elke kaart komt op het moment zelf uit de bron. Rechts, in het paneel <strong>API-verkeer</strong>, staat elke aanroep.</p>
-
-      <h2>Zoeken</h2>
+      <p>Deze pagina laat zien wat de Linked Data Voorziening (LDV) van de RCE mogelijk maakt: één vraag aan alle bronnen, en alles over één plek bij elkaar. De pagina slaat zelf niets op en kopieert geen data: alles komt op het moment zelf uit de bron. Rechts, in het paneel <strong>API-verkeer</strong>, staat elke vraag die de pagina stelt.</p>
+      <h2>Het werkt in drie stappen</h2>
+      <ol>
+        <li><strong>Zoek.</strong> Typ een naam of plaats, bijvoorbeeld <a href="#zoek=Maastricht">Maastricht</a> of <a href="#zoek=tempels%20Elst">tempels Elst</a>. De vraag gaat tegelijk naar zeven bronnen; elke kolom is een bron.</li>
+        <li><strong>Kies een treffer.</strong> Klik op <strong>Bekijk overzicht</strong> bij een monument of plek. Rijksmonumenten staan in de eerste kolom bovenaan.</li>
+        <li><strong>Overzicht.</strong> Eén pagina met de kaart, het register, beelden, rapporten en boeken, de gemeente door de tijd, oude kaarten en kaartlagen.</li>
+      </ol>
+      <h2>Handig om te weten</h2>
       <ul>
-        <li>Typ een of meer woorden, bijvoorbeeld <a href="#zoek=tempels%20Elst">tempels Elst</a>. Losse woorden moeten allemaal voorkomen. Ook mogelijk: <code>OR</code>, <code>NOT</code>, <code>"woorden tussen aanhalingstekens"</code> en <code>*</code>.</li>
-        <li>Elke kolom is een bron: de kennisregistratie (rijksmonumenten en archeologie), Monumenten in Nederland, de archeologische rapporten (AKB), de bibliotheek, dier- en plantenresten, en de Rijkscollectie. Het getal is het aantal treffers in die bron.</li>
-        <li>Bij een treffer: <strong>→ objectscherm</strong> opent alles over dat monument of die plek. Bij een rapport met een DANS-DOI opent <strong>open het rapport op de vindplek</strong> de PDF op de pagina waar het zoekwoord het vaakst staat.</li>
-        <li><strong>Door de tijd:</strong> begin met <code>gemeente</code>, bijvoorbeeld <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a>. De pagina zoekt dan ook op de oude namen (Elst, Heteren, Valburg), en bij elke treffer staat welke naam erin voorkomt.</li>
+        <li><strong>Soepel zoeken:</strong> vindt een bron niets met alle woorden, dan probeert hij het zonder het meest algemene woord of met een iets andere spelling. In de kolom staat wat hij deed. Wie precies wil zoeken gebruikt <code>AND</code>, <code>OR</code>, <code>"aanhalingstekens"</code> of <code>*</code>.</li>
+        <li><strong>Door de tijd:</strong> begin met <code>gemeente</code>, bijvoorbeeld <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a>: de pagina zoekt dan ook op de oude gemeentenamen.</li>
+        <li><strong>Geen rijksmonument?</strong> Klik boven de kolommen op <strong>Alles over … in één overzicht</strong>. Dat werkt ook voor een archeologisch terrein, zoals <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a>.</li>
+        <li><strong>Rapporten lezen:</strong> de knop <strong>open het rapport (DANS)</strong> opent de PDF op de pagina waar het zoekwoord het vaakst staat.</li>
+        <li><strong>Voorbeelden:</strong> <a href="#voorbeelden">vijftien plekken</a> om mee te beginnen.</li>
       </ul>
-
-      <h2>Object</h2>
-      <ul>
-        <li>Een object kies je via <strong>→ objectscherm</strong> bij een treffer, via <a href="#voorbeelden">Voorbeelden</a>, met een rijksmonumentnummer in de balk bovenaan, of door op de kaart te klikken (dan krijg je alles rond die plek). <strong>Object</strong> in het menu gaat naar het laatst gekozen object.</li>
-        <li>Blokken: het register (formeel standpunt van de RCE), de beeldbank, de bibliotheek, Monumenten in Nederland, de gemeente door de tijd (met de grens per jaar), beschermde gebieden, alles in de buurt (± 250 m) en de kaartlagen van de RCE op dit punt. Onderaan kun je alle 497 kaartlagen op het punt laten doorzoeken.</li>
-        <li>Onder de kaart: de schuif <strong>Landschap</strong> toont de paleogeografische kaart van een periode; <strong>Oude kaart</strong> legt een Bonneblad, de Waterstaatskaart of een historische kaart van de RCE eroverheen, met een schuif voor de dekking.</li>
-      </ul>
-
-      <h2>Voorbeelden en schaal</h2>
-      <ul>
-        <li><a href="#voorbeelden">Voorbeelden</a>: Elst en veertien andere plekken, elk met een demomoment.</li>
-        <li><a href="#schaal">Schaal</a>: hoeveel er in de bronnen zit, live geteld.</li>
-      </ul>
-
       <h2>API-verkeer</h2>
-      <p>Elke regel is een aanroep: het soort (Elastic, SPARQL, WFS, WMS, OGC API, Allmaps, DANS), de bron, de duur en het aantal treffers. Klik op een regel voor de URL, de zoekvraag, het antwoord en <strong>kopieer als curl</strong>: dezelfde aanroep in een terminal. Met de schakelaar rechtsboven zet je het paneel uit.</p>
-
-      <h2>Goed om te weten</h2>
-      <ul>
-        <li>De zoekdiensten (Elastic) lopen iets achter op de bronnen tot ze opnieuw worden gevuld; de objectschermen gebruiken voor een deel de bronnen zelf (SPARQL) en zijn dus actueel.</li>
-        <li>Zoeken op een plaatsnaam vindt ook gelijknamige plaatsen en achternamen (Elst bij Rhenen, Van der Elst). Daarom zijn er de kaart en de zoekset van gemeentenamen.</li>
-        <li>De Rijkscollectie is intern en loopt via de eigen server, die het toegangstoken toevoegt; het token komt nooit in de browser.</li>
-      </ul>
+      <p>Elke regel is één vraag aan een bron: welke bron, hoe snel, hoeveel treffers. Klik op een regel voor de techniek: de URL, de vraag, het antwoord, en dezelfde vraag als <strong>curl</strong>-opdracht voor in een terminal.</p>
+      <h2>Meer</h2>
+      <p><a href="#schaal">Hoeveel zit er in de bronnen?</a> · <a href="#status">Werken alle diensten?</a> · <a href="#kwaliteit">Bekende fouten in de data</a></p>
     </section>
   </template>
 
