@@ -1,9 +1,11 @@
 // Zoeken dat tegen een stootje kan. Per bron in trappen, en de pagina zegt welke trap de treffers gaf:
 //   1. alle woorden (lidwoorden en voorzetsels tellen niet mee);
-//   2. alle woorden, ook in een iets andere spelling (Grote/Groote);
-//   3. op één na alle woorden (bij drie of meer woorden): "Huis de Groote Scheere" vindt ook records zonder "huis".
-// De hele zin weegt het zwaarst, dus de beste treffer staat bovenaan. Een vraag met AND, OR, NOT, "…" of * gaat
-// ongewijzigd door (voor wie precies wil zoeken).
+// Geeft dat in een bron niets, dan telt die bron eerst per woord hoe vaak het voorkomt (één extra aanroep), en dan:
+//   2. een woord dat de bron helemaal niet kent, mag één letter afwijken ("Doorwert" vindt Doorwerth);
+//   3. het zeldzaamste woord blijft precies, de andere mogen één letter afwijken ("Grote Scheere" vindt Groote Scheere);
+//   4. bij drie of meer woorden: zonder het meest algemene woord ("Huis de Groote Scheere" zonder "huis").
+// Zo geeft een bron die echt niets heeft ook niets, in plaats van ruis. De hele zin weegt het zwaarst.
+// Een vraag met AND, OR, NOT, "…" of * gaat ongewijzigd door (voor wie precies wil zoeken).
 // Per woord een eigen deelvraag: zo mag "tempel" in de samenvatting staan en "Elst" in de plaats. Met één
 // query_string en default_operator AND moeten alle woorden in hetzelfde veld staan zodra velden verschillende
 // analyzers hebben (bibliotheek: 0 in plaats van 15 treffers).
@@ -12,6 +14,7 @@ import { elastic } from './api.js';
 const STOP = new Set(['de', 'het', 'een', 'van', 'te', 'ter', 'ten', 'der', 'den', 'in', 'op', 'bij', 'aan', 'en', 'of', 'voor', 'naar', 'met', 'om', 'uit', 'tot', "'t", 't']);
 const HIGHLIGHT = { fields: { '*': {} }, pre_tags: ['\u0001'], post_tags: ['\u0002'], fragment_size: 200, number_of_fragments: 1, require_field_match: false };
 const esc = w => w.replace(/[+\-=&|><!(){}[\]^"~*?:\\/]/g, '\\$&');
+const qs = (w, vaag) => ({ query_string: { query: vaag && w.length >= 5 ? `${esc(w)}~1` : esc(w), fuzzy_prefix_length: 2 } });
 
 export function ontleed(q) {
   const ruw = String(q ?? '').trim();
@@ -21,35 +24,51 @@ export function ontleed(q) {
   return { expert: false, ruw, woorden: woorden.length ? woorden : alle };
 }
 
-function vraag(o, minimaal, vaag) {
-  if (o.expert) return { query_string: { query: o.ruw } };
-  const per = o.woorden.map(w => ({ query_string: { query: vaag && w.length >= 5 ? `${esc(w)}~1` : esc(w) } }));
-  const zin = o.woorden.length > 1 ? [{ query_string: { query: `"${o.woorden.map(esc).join(' ')}"`, boost: 4 } }] : [];
-  return { bool: { must: [{ bool: { should: per, minimum_should_match: minimaal } }], should: zin } };
-}
-
-export function trappen(o) {
-  const n = o.woorden.length;
-  if (o.expert) return [{ min: 0, vaag: false, label: 'precies zoals getypt' }];
-  const t = [{ min: n, vaag: false, label: n > 1 ? 'alle woorden' : 'het woord' }];
-  if (o.woorden.some(w => w.length >= 5)) t.push({ min: n, vaag: true, label: `${n > 1 ? 'alle woorden' : 'het woord'}, ook in een iets andere spelling` });
-  if (n >= 3) t.push({ min: n - 1, vaag: true, label: `minstens ${n - 1} van de ${n} woorden (${o.woorden.join(', ')}), de beste bovenaan` });
-  return t;
+// delen: [{ w, vaag }]; alle delen moeten voorkomen. De hele zin en de zin zonder weggelaten woord wegen extra.
+function vraag(o, delen) {
+  const zinnen = [...new Set([o.woorden, delen.map(d => d.w)].filter(z => z.length > 1).map(z => `"${z.map(esc).join(' ')}"`))];
+  return { bool: { must: delen.map(d => qs(d.w, d.vaag)), should: zinnen.map(z => ({ query_string: { query: z, boost: 4 } })) } };
 }
 
 // Geeft { d, trap, nr, o }: het antwoord, de trap die treffers gaf (of de laatste), het volgnummer en de ontlede vraag.
 export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenStreng = false } = {}) {
   const o = ontleed(q);
-  const lijst = alleenStreng ? trappen(o).slice(0, 1) : trappen(o);
-  let uit;
-  for (const [nr, trap] of lijst.entries()) {
-    const kern = vraag(o, trap.min, trap.vaag);
+  const stuur = async (kern, label) => {
     const body = { size, track_total_hits: true, query: bron.filter ? { bool: { must: [kern], filter: [bron.filter] } } : kern };
-    const label = nr ? `${naam} (trap ${nr + 1}: ${trap.min < o.woorden.length ? 'minder woorden' : 'andere spelling'})` : naam;
-    let d;
-    try { d = await elastic(label, bron.pad, { ...body, highlight: HIGHLIGHT }); }
-    catch { d = await elastic(`${label}, zonder markering`, bron.pad, body); }
-    uit = { d, trap, nr, o };
+    try { return await elastic(label, bron.pad, { ...body, highlight: HIGHLIGHT }); }
+    catch { return elastic(`${label}, zonder markering`, bron.pad, body); }
+  };
+  if (o.expert) return { d: await stuur({ query_string: { query: o.ruw } }, naam), trap: { label: 'precies zoals getypt' }, nr: 0, o };
+  const n = o.woorden.length;
+  const streng = { d: await stuur(vraag(o, o.woorden.map(w => ({ w }))), naam), trap: { label: n > 1 ? 'alle woorden' : 'het woord' }, nr: 0, o };
+  if (streng.d.hits.total.value > 0 || alleenStreng) return streng;
+
+  // Hoe vaak komt elk woord in deze bron voor?
+  const telling = await elastic(`${naam}: hoe vaak komt elk woord voor?`, bron.pad, {
+    size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}),
+    aggs: Object.fromEntries(o.woorden.flatMap((w, i) => [[`w${i}`, { filter: qs(w) }], [`v${i}`, { filter: qs(w, true) }]])),
+  }, { tel: d => o.woorden.filter((w, i) => d.aggregations?.[`w${i}`]?.doc_count).length }).catch(() => null);
+  const df = o.woorden.map((w, i) => telling?.aggregations?.[`w${i}`]?.doc_count ?? 1);
+  // Een onbekend woord alleen herstellen als de variant zeldzaam is (een naam): hoogstens 5% van de bron. Een variant
+  // die vaker voorkomt is een ander, gewoon woord en geeft ruis (RADAR: "scheere~1" raakte 16% van de records).
+  const grens = Math.max(20, 0.05 * (telling?.hits?.total?.value ?? 0));
+  const onbekend = o.woorden.filter((w, i) => { const v = telling?.aggregations?.[`v${i}`]?.doc_count ?? 0; return df[i] === 0 && w.length >= 5 && v > 0 && v <= grens; });
+  const allesBekend = df.every(x => x > 0);
+  const metDf = o.woorden.map((w, i) => ({ w, df: df[i] }));
+  const zeldzaamst = [...metDf].filter(x => x.df > 0).sort((a, b) => a.df - b.df)[0]?.w;
+  const algemeenst = [...metDf].sort((a, b) => b.df - a.df)[0].w;
+  const herstel = w => ({ w, vaag: onbekend.includes(w) });
+
+  const trappen = [];
+  if (onbekend.length) trappen.push({ delen: o.woorden.map(herstel), label: `een andere spelling van “${onbekend.join('”, “')}” (dat woord kent deze bron niet)` });
+  if (n >= 2 && allesBekend && o.woorden.some(w => w !== zeldzaamst && w.length >= 5)) trappen.push({ delen: o.woorden.map(w => ({ w, vaag: w !== zeldzaamst })), label: `een iets andere spelling (alleen “${zeldzaamst ?? o.woorden[0]}” precies zo)` });
+  if (n >= 3) trappen.push({ delen: o.woorden.filter(w => w !== algemeenst).map(herstel), label: `de woorden zonder “${algemeenst}” (het meest algemene woord in deze bron)` });
+
+  let uit = streng;
+  for (const [i, trap] of trappen.entries()) {
+    const kortweg = trap.delen.length < n ? `zonder “${algemeenst}”` : 'andere spelling';
+    const d = await stuur(vraag(o, trap.delen), `${naam}: opnieuw, ${kortweg}`);
+    uit = { d, trap, nr: i + 1, o };
     if (d.hits.total.value > 0) break;
   }
   return uit;

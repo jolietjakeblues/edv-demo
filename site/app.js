@@ -97,7 +97,10 @@ function tekenVerkeer(log) {
     const zichtbaar = log.filter(e => !e.stil).slice(0, 300);
     const stil = log.filter(e => e.stil);
     const klaar = log.filter(e => e.ms != null);
-    $('verkeer-telling').textContent = `${nl(log.length)} aanroepen${klaar.length ? `, samen ${nl(klaar.reduce((s, e) => s + e.ms, 0))} ms` : ''}`;
+    // In gewone woorden, voor de zaal: hoeveel vragen, aan hoeveel bronnen, hoe snel.
+    const bronnen = new Set(log.map(e => systeem(e.url)));
+    const sec = (klaar.reduce((s, e) => s + e.ms, 0) / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 });
+    $('verkeer-telling').textContent = log.length ? `${nl(log.length)} ${log.length === 1 ? 'vraag' : 'vragen'} aan ${bronnen.size} ${bronnen.size === 1 ? 'bron' : 'bronnen'}${klaar.length ? `, samen ${sec} s` : ''}` : 'nog niets gevraagd';
     lijst.replaceChildren();
     if (stil.length) {
       const met = stil.filter(e => e.n > 0).length, bezig = stil.filter(e => e.ms == null).length;
@@ -106,25 +109,33 @@ function tekenVerkeer(log) {
     for (const e of zichtbaar) lijst.append(regel(e));
   }, 60);
 }
+// Welke bron een aanroep bevraagt: de dataset in de LDV, of anders de server.
+function systeem(url) {
+  try { const u = new URL(url, location.href); const m = /\/datasets\/([^/]+\/[^/]+)/.exec(u.pathname); return m ? m[1] : u.pathname.startsWith('/api/rk') ? 'rce/rijkscollectie-rce' : u.pathname.startsWith('/api/dans') ? 'DANS' : u.host === location.host ? 'deze pagina' : u.hostname; } catch { return url; }
+}
+const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst' };
 function regel(e) {
   const li = el('li');
   const d = el('details');
   d.open = open.has(e.id);
   d.addEventListener('toggle', () => (d.open ? open.add(e.id) : open.delete(e.id)));
-  const st = e.ms == null ? el('span', 'st-bezig', 'bezig') : el('span', e.fout ? 'st-fout' : 'st-ok', String(e.status));
-  const host = (() => { try { const u = new URL(e.url); return u.pathname.replace('/datasets/', '').replace(/\/(services|sparql).*$/, m => m.startsWith('/services') ? '' : ' (sparql)'); } catch { return e.url; } })();
+  // Samenvatting in gewone woorden; de techniek (methode, URL, statuscode, vraag, antwoord) staat onder de klik.
+  const st = e.ms == null ? el('span', 'st-bezig', 'bezig…') : e.fout ? el('span', 'st-fout', 'mislukt') : el('span', 'st-ok', `${nl(e.ms)} ms`);
+  const aantal = e.n == null || e.fout ? '' : e.n === 0 ? 'geen treffers' : e.n === 1 ? '1 treffer' : `${nl(e.n)} treffers`;
   d.append(el('summary', null,
     el('span', `soort soort-${e.soort}`, e.soort),
-    el('span', 'wie', e.bron, el('small', null, `${e.method} ${host}`)),
-    el('span', 'meting', st, e.ms != null ? ` ${nl(e.ms)} ms` : '', e.n != null ? el('div', null, `${nl(e.n)} treffers`) : '')));
+    el('span', 'wie', e.bron, el('small', null, `${SOORT_UITLEG[e.soort] ?? e.soort} · ${systeem(e.url)}`)),
+    el('span', 'meting', st, aantal ? el('div', null, aantal) : '')));
   const det = el('div', 'details');
-  det.append(el('h4', null, 'URL'), el('pre', null, e.url));
+  det.append(el('h4', null, `${e.method} · status ${e.status}`), el('pre', null, e.url));
   if (e.form?.query) det.append(el('h4', null, 'SPARQL'), el('pre', null, e.form.query));
   else if (e.body) det.append(el('h4', null, 'Body'), el('pre', null, JSON.stringify(JSON.parse(e.body), null, 2)));
-  const kopie = el('button', null, 'kopieer als curl');
+  // De curl-opdracht staat er voluit: dezelfde vraag, zo in een terminal te plakken. Dat is deel van de demo.
+  const curl = asCurl({ ...e, url: new URL(e.url, location.href).href });
+  const kopie = el('button', null, 'kopieer');
   kopie.type = 'button';
-  kopie.addEventListener('click', () => navigator.clipboard?.writeText(asCurl(e)).then(() => { kopie.textContent = 'gekopieerd'; }));
-  det.append(el('div', null, kopie, e.method === 'GET' ? link(e.url, 'open') : ''));
+  kopie.addEventListener('click', () => navigator.clipboard?.writeText(curl).then(() => { kopie.textContent = 'gekopieerd'; }));
+  det.append(el('h4', null, 'Dezelfde vraag als curl ', kopie, e.method === 'GET' ? link(e.url, 'open in browser') : ''), el('pre', 'curl', curl));
   if (e.fout) det.append(el('h4', null, 'Fout'), el('pre', null, e.fout));
   if (e.response != null) {
     let r = e.response;
@@ -204,6 +215,7 @@ function toonZoek(q) {
   let gezet = false;
   laag.on('layeradd', () => { if (!gezet || laag.getLayers().length < 40) { map.fitBounds(laag.getBounds(), { maxZoom: 14, padding: [20, 20] }); gezet = true; } });
   const kolommen = $('kolommen');
+  if (!/^gemeente\s/i.test(q)) { const a = el('a', null, `Maak een dossier van “${q}” →`); a.href = `#dossier=${encodeURIComponent(q)}`; $('zoekform').after(el('p', 'naar-dossier', a, el('span', 'bronregel', ' alles over deze plek bij elkaar, met de sleutels erbij'))); }
   const zoek = set => {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set));
     for (const n of NOG_NIET) kolommen.append(el('article', 'kolom grijs', el('header', null, el('h2', null, n.naam), el('p', null, n.reden))));
@@ -720,6 +732,7 @@ function route() {
   if (scherm === 'vondst' && /^\d+(,\d+)?$/.test(waarde)) { const [id, wn] = waarde.split(','); return toonVondst(id, wn); }
   if (scherm === 'plek' && /^-?[\d.]+,-?[\d.]+$/.test(waarde)) { const [lat, lon] = waarde.split(',').map(Number); return toonPlek(lat, lon); }
   if (scherm === 'voorbeelden') return toonVoorbeelden();
+  if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
   if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
   // Achter de demo, niet in het menu: status van de API's en datakwaliteit.
   if (scherm === 'status') return toonStatus($('scherm'));

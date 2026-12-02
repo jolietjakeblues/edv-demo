@@ -20,6 +20,31 @@ Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 20
 
 **Een object kiezen** (na de vraag "waarom is onder Object alleen Elst?", 2 december): het menu "Object" gaat naar het laatst geopende object (onthouden in `sessionStorage`; eerst de kerk van Elst). Bovenaan elk objectscherm staat een keuzebalk: een rijksmonumentnummer, een van de vijftien voorbeelden, of een klik op de kaart (popup "alles over deze plek"). Elke zoektreffer met een ligging maar zonder monumentnummer heeft een link naar het objectscherm van die plek; ook de popups op de zoekkaart. Elk scherm heeft bovenaan een korte uitleg met een link naar `#hulp`.
 
+## Zoeken in trappen (`zoek.js`) en het dossier (`dossier.js`), 2 december
+
+Aanleiding: "Huis de groote scheere" gaf niets uit de bibliotheek, omdat elk woord moest voorkomen en geen record "huis" bevat.
+
+**Zoeken in trappen**, per bron, en de kolom zegt welke trap de treffers gaf:
+
+1. alle woorden (lidwoorden en voorzetsels tellen niet mee); de hele zin weegt het zwaarst;
+2. geeft dat niets, dan telt de bron per woord hoe vaak het voorkomt (één aanroep met `aggs`), en dan: een woord dat de bron niet kent mag één letter afwijken, mits de variant zeldzaam is (hoogstens 5% van de bron): "Doorwert" vindt Doorwerth;
+3. het zeldzaamste woord precies, de andere één letter anders: "Grote Scheere" vindt Groote Scheere;
+4. bij drie of meer woorden: zonder het meest algemene woord: "Huis de Groote Scheere" zoekt dan op groote en scheere.
+
+Een bron die echt niets heeft, geeft zo ook niets (eerste poging met "minstens 2 van de 3 woorden" gaf ruis: 61 dierresten, 40 kunstwerken). Gemeten: bibliotheek 6, AKB 3, kennisregistratie 2, Monumenten in Nederland 1; dierresten, plantenresten en Rijkscollectie 0. Een vraag met `AND`, `OR`, `"…"` of `*` gaat ongewijzigd door.
+
+**Dossier** (`#dossier=<naam>`, eigen menuknop, en een link "Maak een dossier van …" op het zoekscherm): één plek, alles bij elkaar, met bij elk onderdeel via welke sleutel het gevonden is. De stappen staan los op de pagina ("Zo is dit dossier gemaakt"), met uitkomst en duur; de aanroepen zelf staan in het paneel API-verkeer.
+
+| Stap | Wat |
+|---|---|
+| 1 | de vraag in de kennisregistratie (alle soorten objecten, ook archeologisch terrein of complex); de beste treffer is het anker |
+| 1b | wat hoort erbij: dezelfde naam binnen 1 km, en archeologie op de plek zelf (binnen 150 m) |
+| 2 | sleutels: rijksmonumentnummers, zaaknummers (SPARQL `ceo:heeftZaak` op `rce/cho`), de naam, de ligging |
+| 3 | per bron: AKB (zaaknummer, naam, 500 m), bibliotheek (monumentnummer, naam), Monumenten in Nederland, BoneInfo en RADAR (500 m, naam), Rijkscollectie (naam), beeldbank (monumentnummer), gemeente door de tijd (ligging). Is de naam algemeen (meer dan 25 treffers, "Grote Kerk"), dan met de plaats erbij |
+| 4 | samenvoegen: zelfde catalogusnummer, of zelfde titel en jaar, is één regel ("staat ook in: Bibliotheek"); alles op volgorde van tijd |
+
+Getest: De Groote Scheere (geen rijksmonument: 13 objecten, 6 zaaknummers; het rapport uit 2015 is gevonden via naam, via zaaknummer 2381824100 én binnen 500 m, en staat ook in de bibliotheek; DANS-knop) en Grote Kerk Elst (39 objecten, 3 monumentnummers, 54 onderdelen uit 7 bronnen). De andere voorbeeldlinks op de dossierpagina zijn nog niet nagelopen. De beeldbank koppelt alleen op monumentnummer; op naam kan zodra de Elastic-service Afbeeldingen draait.
+
 ## Rijkscollectie via de proxy (`/api/rk`)
 
 `rce/rijkscollectie-rce` is intern: de Elastic-service geeft zonder TriplyDB-token "Not found or unauthorized", en het token mag niet in de browser. De lokale server (`server.mjs`) heeft daarom één proxyroute, naar het voorbeeld van de Worker in `C:\AI\elastic-rijkscollectie`:
