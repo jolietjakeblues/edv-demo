@@ -19,7 +19,7 @@ const KLASSE = {
 
 export const BRONNEN = [
   {
-    key: 'erfgoed', naam: 'Kennisregistratie', dienst: 'Erfgoed-ceo', pad: 'rce/erfgoed/services/Erfgoed-ceo', kleur: '#c0392b',
+    key: 'erfgoed', nummers: ['rijksmonumentnummer'].map(k => `${ns('ceo-elastic')}${k}`), naam: 'Kennisregistratie', dienst: 'Erfgoed-ceo', pad: 'rce/erfgoed/services/Erfgoed-ceo', kleur: '#c0392b',
     uitleg: 'rijksmonumenten, archeologie, gezichten (rce/cho)',
     // Rijksmonumenten eerst: daar kiest de zaal een monument uit.
     voorkeur: { term: { [`${ns('ceo-elastic')}klasse`]: 'https://linkeddata.cultureelerfgoed.nl/def/ceo#Rijksmonument' } },
@@ -37,7 +37,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'mon', naam: 'Monumenten in Nederland', dienst: 'monumenten-in-nederland', pad: 'rce/monumenten-in-nederland/services/monumenten-in-nederland', kleur: '#8e44ad',
+    key: 'mon', nummers: ['rijksmonumentnummer'].map(k => `${ns('monumenten-in-nederland')}${k}`), naam: 'Monumenten in Nederland', dienst: 'monumenten-in-nederland', pad: 'rce/monumenten-in-nederland/services/monumenten-in-nederland', kleur: '#8e44ad',
     uitleg: 'de twaalf provinciedelen, per passage (DBNL)',
     kaart(src) {
       const p = ns('monumenten-in-nederland');
@@ -50,7 +50,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'akb', naam: 'Archeologische rapporten', dienst: 'AKB', pad: 'akb/akb-elastic/services/AKB', kleur: '#d35400',
+    key: 'akb', nummers: ['rijksmonumentnummer', 'zaakidentificatie', 'akbNummer', 'onderzoeksmeldingnummer', 'archisnummer'].map(k => `${ns('akb-elastic')}${k}`), naam: 'Archeologische rapporten', dienst: 'AKB', pad: 'akb/akb-elastic/services/AKB', kleur: '#d35400',
     uitleg: '46.449 rapporten met herkende begrippen (akb/akb)',
     kaart(src) {
       const p = ns('akb-elastic');
@@ -63,7 +63,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'bib', naam: 'Bibliotheek', dienst: 'Bibliotheek', pad: 'rce/bibliotheek-elastic/services/Bibliotheek', kleur: '#16a085',
+    key: 'bib', nummers: ['rijksmonumentnummer', 'catalogusnummer'].map(k => `${ns('bibliotheek-elastic')}${k}`), naam: 'Bibliotheek', dienst: 'Bibliotheek', pad: 'rce/bibliotheek-elastic/services/Bibliotheek', kleur: '#16a085',
     uitleg: '337.297 boeken en artikelen (rce/bibliotheek)', nieuw: true,
     kaart(src) {
       const p = ns('bibliotheek-elastic');
@@ -74,7 +74,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'bone', naam: 'Dierresten', dienst: 'Boneinfo', pad: 'archeozoologie/boneinfo-elastic/services/Boneinfo', kleur: '#7f8c8d',
+    key: 'bone', nummers: ['waarnemingsnummer'].map(k => `${ns('boneinfo-elastic')}${k}`), naam: 'Dierresten', dienst: 'Boneinfo', pad: 'archeozoologie/boneinfo-elastic/services/Boneinfo', kleur: '#7f8c8d',
     uitleg: 'archeozoologie (BoneInfo)',
     kaart(src) {
       const p = ns('boneinfo-elastic');
@@ -85,7 +85,7 @@ export const BRONNEN = [
     },
   },
   {
-    key: 'radar', naam: 'Plantenresten', dienst: 'Radar', pad: 'archeobotanie/radar-elastic/services/Radar', kleur: '#27ae60',
+    key: 'radar', nummers: ['waarnemingsnummer'].map(k => `${ns('radar-elastic')}${k}`), naam: 'Plantenresten', dienst: 'Radar', pad: 'archeobotanie/radar-elastic/services/Radar', kleur: '#27ae60',
     uitleg: 'archeobotanie (RADAR)',
     kaart(src) {
       const p = ns('radar-elastic');

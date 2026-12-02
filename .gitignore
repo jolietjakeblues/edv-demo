@@ -14,6 +14,8 @@ mail-ruben-demo.docx
 # Alle Word-documenten (notities, voorbeelden, mails) en hun tijdelijke bestanden: die staan als document online, niet in git
 *.docx
 ~$*
+# Conceptmails
+mail-*.md
 
 # Illustraties voor de notitie, deels schermafdrukken van anderen (LAYRS, omslag van een DANS-rapport).
 # Met / ervoor: alleen de map in de hoofdmap, niet elastic/afbeeldingen/ (de projectie voor de beeldbank).

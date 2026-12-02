@@ -33,6 +33,16 @@ function vraag(o, delen) {
 // Geeft { d, trap, nr, o }: het antwoord, de trap die treffers gaf (of de laatste), het volgnummer en de ontlede vraag.
 export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenStreng = false } = {}) {
   const o = ontleed(q);
+  // Alleen cijfers: dat is een nummer (rijksmonumentnummer, zaaknummer, catalogusnummer), geen tekst. Dan alleen in de
+  // nummervelden van de bron zoeken, precies. Anders vindt "1234" elk huisnummer en perceel 1234.
+  if (/^\d{2,}$/.test(o.ruw)) {
+    const leeg = { hits: { total: { value: 0 }, hits: [] } };
+    if (!bron.nummers) return { d: leeg, trap: { label: 'op nummer' }, nr: 0, o, melding: 'Deze bron heeft geen nummers om op te zoeken.' };
+    const kern = { bool: { should: bron.nummers.map(f => ({ term: { [f]: o.ruw } })), minimum_should_match: 1 } };
+    const d = await elastic(`${naam}: op nummer ${o.ruw}`, bron.pad, { size, track_total_hits: true, query: bron.filter ? { bool: { must: [kern], filter: [bron.filter] } } : kern });
+    const namen = bron.nummers.map(f => f.split('#').pop().replace('rijksmonumentnummer', 'rijksmonumentnummer').replace('zaakidentificatie', 'zaaknummer').replace('akbNummer', 'AKB-nummer'));
+    return { d, trap: { label: 'op nummer' }, nr: 0, o, melding: `Gezocht als nummer in: ${namen.join(', ')}.` };
+  }
   const stuur = async (kern, label) => {
     // Een bron kan een voorkeur hebben (kennisregistratie: rijksmonumenten eerst).
     if (bron.voorkeur && kern.bool) kern.bool.should = [...(kern.bool.should ?? []), { constant_score: { filter: bron.voorkeur, boost: 6 } }];

@@ -230,3 +230,7 @@ a.naar-object:hover { background: #0e2f52; }
 .rkform { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .rkform input { flex: 1; min-width: 160px; font-size: 15px; padding: 4px 8px; border: 1px solid var(--lijn); border-radius: 3px; }
 .fotos figcaption a { color: var(--tekst); }
+
+.kolom > header p.trap.nummer { color: #24425f; background: #eef4fb; }
+.uitleg.nummer { margin-top: 12px; }
+.uitleg.nummer a.naar-object { margin: 0 8px; }

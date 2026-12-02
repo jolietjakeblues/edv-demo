@@ -174,7 +174,8 @@ function zoekBron(bron, q, kaartLaag, set) {
   // Zoeken in trappen (zoek.js): alle woorden; anders ook een andere spelling; anders op één na alle woorden.
   const vraag = set ? set.namen.map(n => `"${n}"`).join(' OR ') : q;
   (async () => {
-    const { d, trap, nr } = await zoekSoepel(bron, vraag);
+    const { d, trap, nr, melding } = await zoekSoepel(bron, vraag);
+    if (melding) kolom.querySelector('header').append(el('p', 'trap nummer', melding));
     aantal.textContent = nl(d.hits.total.value);
     if (nr > 0 && d.hits.total.value) kolom.querySelector('header').append(el('p', 'trap', `Geen treffer met alle woorden precies zo; wel met ${trap.label}.`));
     // Rijkscollectie: makers en beelden zijn losse documenten; die in één aanroep erbij halen.
@@ -215,6 +216,11 @@ function toonZoek(q) {
   laag.on('layeradd', () => { if (!gezet || laag.getLayers().length < 40) { map.fitBounds(laag.getBounds(), { maxZoom: 14, padding: [20, 20] }); gezet = true; } });
   const kolommen = $('kolommen');
   if (!/^gemeente\s/i.test(q)) { const a = el('a', null, `Alles over “${q}” in één overzicht →`); a.href = `#dossier=${encodeURIComponent(q)}`; $('zoekform').after(el('p', 'naar-dossier', a, el('span', 'bronregel', ' of kies hieronder een treffer'))); }
+  if (/^\d{2,}$/.test(q.trim())) {
+    const tekst = el('a', null, `zoek “${q.trim()}” als tekst`); tekst.href = `#zoek=${encodeURIComponent(`"${q.trim()}"`)}`;
+    const direct = el('a', 'naar-object', `Bekijk overzicht van rijksmonument ${q.trim()} →`); direct.href = `#rm=${q.trim()}`;
+    kolommen.before(el('p', 'uitleg nummer', el('strong', null, `${q.trim()} is gelezen als nummer. `), 'Elke bron zoekt alleen in zijn nummervelden (rijksmonumentnummer, zaaknummer, catalogusnummer), niet in adressen of teksten. ', direct, ' ', tekst));
+  }
   const zoek = set => {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set));
     for (const n of NOG_NIET) kolommen.append(el('article', 'kolom grijs', el('header', null, el('h2', null, n.naam), el('p', null, n.reden))));
