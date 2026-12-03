@@ -44,12 +44,30 @@ Aanleiding: "Huis de groote scheere" gaf niets uit de bibliotheek, omdat elk woo
 
 **Zoeken in trappen**, per bron, en de kolom zegt welke trap de treffers gaf:
 
-1. alle woorden (lidwoorden en voorzetsels tellen niet mee); de hele zin weegt het zwaarst;
+1. alle woorden (lidwoorden en voorzetsels tellen niet mee); de hele zin weegt het zwaarst. Sinds 3 december:
+   - elk woord gaat met zijn **oude of nieuwe spelling** de vraag in: oo/ee voor één medeklinker en een klinker ↔ o/e
+     ("Groote" ↔ "Grote", "steenen" ↔ "stenen"; e → ee alleen in de eerste lettergreep), y ↔ ij, ae → aa, ck → k
+     (`spelling()`). De Elastic-services in de LDV kennen dat verschil niet; het zijn vaste regels, geen vrije
+     afwijking, dus geen ruis. Alle woorden blijven verplicht;
+   - een **soortwoord voor een naam** (huis, kasteel, slot, havezate, borg, stins, buitenplaats, landgoed, hofstede,
+     villa) hoeft niet voor te komen bij drie of meer woorden: "Huis de Groote Scheere" heet in de bronnen meestal
+     gewoon "Groote Scheere". Het woord telt wel mee in de volgorde. Bij twee woorden niet, anders vindt
+     "Kasteel Doorwerth" alles in Doorwerth;
 2. geeft dat niets, dan telt de bron per woord hoe vaak het voorkomt (één aanroep met `aggs`), en dan: een woord dat de bron niet kent mag één letter afwijken, mits de variant zeldzaam is (hoogstens 5% van de bron): "Doorwert" vindt Doorwerth;
-3. het zeldzaamste woord precies, de andere één letter anders: "Grote Scheere" vindt Groote Scheere;
-4. bij drie of meer woorden: zonder het meest algemene woord: "Huis de Groote Scheere" zoekt dan op groote en scheere.
+3. het zeldzaamste woord precies, de andere één letter anders;
+4. bij drie of meer woorden: zonder het eerste of het laatste woord, het meest algemene van die twee (een naam staat aaneen), nooit het zeldzaamste en nooit een woord dat de bron niet kent. Een tweede weglaatpoging is getest en weer geschrapt: die gaf ruis (51 dierresten op "huis groote").
 
-Een bron die echt niets heeft, geeft zo ook niets (eerste poging met "minstens 2 van de 3 woorden" gaf ruis: 61 dierresten, 40 kunstwerken). Gemeten: bibliotheek 6, AKB 3, kennisregistratie 2, Monumenten in Nederland 1; dierresten, plantenresten en Rijkscollectie 0. Een vraag met `AND`, `OR`, `"…"` of `*` gaat ongewijzigd door.
+Een bron die echt niets heeft, geeft zo ook niets (eerste poging met "minstens 2 van de 3 woorden" gaf ruis: 61 dierresten, 40 kunstwerken).
+
+Gemeten op 3 december, oude naast nieuwe zoeklogica, voor alle zoekvragen uit de voorbeelden en het draaiboek:
+
+| Vraag | Kennisregistratie | Monumenten in Nederland | AKB | Bibliotheek | Beeldbank |
+|---|---|---|---|---|---|
+| Huis de Groote Scheere | 2 → 9 | 1 → 3 | 3 → 3 | 6 → 8 | 1 → 2 |
+| Huis de Grote Scheere | 1 → 9 | 1 → 3 | 0 → 3 | 1 → 8 | 0 → 2 |
+| Grote Scheere | 2 → 9 | 1 → 3 | 3 → 3 | 1 → 8 | 1 → 2 |
+
+Dierresten, plantenresten en de Rijkscollectie blijven 0. Verder verandert alleen "Grote Kerk Dordrecht" een beetje (door "Groote Kerk"): Rijkscollectie 7 → 8 (ook op het overzicht van rijksmonument 13417: "Stadhuis te Dordrecht, Groote Kerk te Dordrecht"), beeldbank 78 → 83, bibliotheek 55 → 58. "tempels Elst", "Grote Kerk Elst", "Nieuwe Kerk Delft" en de knop Kerk in stadsgezicht Dordrecht geven hetzelfde als eerst. Een vraag met `AND`, `OR`, `"…"` of `*` gaat ongewijzigd door.
 
 **Dossier** (`#dossier=<naam>`, eigen menuknop, en een link "Maak een dossier van …" op het zoekscherm): één plek, alles bij elkaar, met bij elk onderdeel via welke sleutel het gevonden is. De stappen staan los op de pagina ("Zo is dit dossier gemaakt"), met uitkomst en duur; de aanroepen zelf staan in het paneel API-verkeer.
 
@@ -246,11 +264,14 @@ dat zegt niets over de dienst (zelfde regel als de cockpit).
   - zeven SPARQL-ingangen met een ASK-vraag, waaronder de Virtuoso-service van de gemeentegeschiedenis;
   - geodiensten en kaarten bij de kerk van Elst: WFS (minuutplan), WMS (kaartbeeld, beoordeeld op type, niet op
     grootte), OGC API van PDOK, één Allmaps-tegel, DANS via de proxy, één thumbnail van images.memorix.nl;
-  - **pipelines** (uit `config/sources.yaml` van de cockpit, de zeven achter de data van de demo): CHO Diff Monitor
-    dagelijks en wekelijks, de dagelijkse triple-telling van CHO, de datacatalogus, de muurschilderingen, de thesauri
-    van PoolParty naar de LDV, Rijksmonumenten in schema.org. Per workflow de laatste run (GitHub-API,
-    `actions/workflows/<wf>/runs?per_page=1`): mislukt = fout, langer geleden dan het ritme plus één dag = let op.
-    Zonder token mag GitHub 60 vragen per uur per adres; dat is ruim acht keer meten.
+  - **pipelines** (de zeven uit `config/sources.yaml` van de cockpit die achter de data van de demo zitten, plus de
+    kunstcollecties-ETL): CHO Diff Monitor dagelijks en wekelijks, de dagelijkse triple-telling van CHO, de
+    datacatalogus, de muurschilderingen, de thesauri van PoolParty naar de LDV, Rijksmonumenten in schema.org, en de
+    oogst van de Rijkscollectie uit Adlib (`kunstcollecties-etl`, vult `rce/rijkscollectie-rce`). Per workflow de
+    laatste run (GitHub-API, `actions/workflows/<wf>/runs?per_page=1`): mislukt = fout, langer geleden dan het ritme
+    plus één dag = let op. De kunstcollecties-ETL heeft geen ritme (hij start alleen met de hand); daar telt alleen de
+    uitkomst. Op 3 december stond hij op fout: de Adlib-server bij Axiell gaf 503, de data in de LDV was nog heel.
+    Zonder token mag GitHub 60 vragen per uur per adres; dat is ruim zeven keer meten.
 - **`#kwaliteit`, Datakwaliteit**:
   - **datasets in de LDV** (13, van `rce/cho` tot `rce/diff-cho`): triples, graphs, laatste update en de vlag
     `hasDataQualityIssues` van TriplyDB (die is een fout). Waar een pipeline een ritme belooft, ook "te oud" (zoals

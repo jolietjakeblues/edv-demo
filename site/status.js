@@ -87,6 +87,8 @@ const PIPELINES = [
   ['cultureelerfgoed/muurschilderingendatabase-etl', 'muurschilderingendatabase-etl.yml', 'Muurschilderingen, wekelijkse ETL', 7, 'rce/Muurschilderingen'],
   ['cultureelerfgoed/thesauri-poolparty-ldv', 'deploy.yml', 'Thesauri van PoolParty naar de LDV', 1, 'CHT, ABR en andere thesauri'],
   ['cultureelerfgoed/workflow-rijksmonumenten-sdo-termennetwerk', 'schemaorg-pipeline.yml', 'Rijksmonumenten in schema.org', 1, 'rce/Rijksmonumenten-sdo, voor het Termennetwerk'],
+  // Geen ritme (null): draait alleen met de hand, dus alleen de uitkomst van de laatste run telt.
+  ['cultureelerfgoed/kunstcollecties-etl', 'stateful_harvest_kunstcollecties.yml', 'Kunstcollecties (Rijkscollectie), oogst uit Adlib', null, 'rce/rijkscollectie-rce; start met de hand'],
 ];
 const pipelineRegel = ([repo, wf, naam, ritme, wat]) => [naam, el('span', null, link(`https://github.com/${repo}/actions/workflows/${wf}`, `${repo.split('/')[1]} · ${wf}`), wat ? ` · ${wat}` : ''), async () => {
   let r;
@@ -95,12 +97,12 @@ const pipelineRegel = ([repo, wf, naam, ritme, wat]) => [naam, el('span', null, 
   const run = r.workflow_runs?.[0];
   if (!run) return { oordeel: 'letop', meting: 'nog nooit gedraaid' };
   const dagen = (Date.now() - new Date(run.created_at)) / 864e5;
-  const telaat = dagen > ritme + 1;
+  const telaat = ritme != null && dagen > ritme + 1;
   const mis = run.status === 'completed' && run.conclusion !== 'success';
   return {
     oordeel: mis ? 'fout' : telaat ? 'letop' : 'ok',
     meting: `${run.status === 'completed' ? (run.conclusion === 'success' ? 'gelukt' : run.conclusion) : run.status}, ${dag(run.created_at)}`,
-    toelichting: [`${geleden(run.created_at)}; hoort elke ${ritme === 1 ? 'dag' : `${ritme} dagen`} te draaien${telaat ? ' — te lang geleden: staat de workflow nog aan?' : ''}. `, link(run.html_url, 'de run')],
+    toelichting: [`${geleden(run.created_at)}; ${ritme == null ? 'draait alleen als iemand hem start' : `hoort elke ${ritme === 1 ? 'dag' : `${ritme} dagen`} te draaien`}${telaat ? ' — te lang geleden: staat de workflow nog aan?' : ''}. `, mis ? 'De data van de vorige run staat nog in de LDV; de demo werkt ermee door. ' : '', link(run.html_url, 'de run')],
   };
 }];
 
