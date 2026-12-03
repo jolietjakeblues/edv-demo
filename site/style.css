@@ -15,8 +15,10 @@ h1, h2, h3 { margin: 0; line-height: 1.25; }
 .kop nav a { padding: 4px 2px; border-bottom: 2px solid transparent; }
 .kop nav a.actief { border-bottom-color: #fff; }
 .schakel { display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; }
+.kop button { font: inherit; padding: 2px 12px; background: none; color: #fff; border: 1px solid rgba(255, 255, 255, .6); border-radius: 4px; cursor: pointer; }
+.kop button:hover { background: rgba(255, 255, 255, .15); }
 
-.romp { display: grid; grid-template-columns: minmax(0, 1fr) 500px; min-height: calc(100vh - 46px); }
+.romp { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: calc(100vh - 46px); }
 body.zonder-verkeer .romp { grid-template-columns: minmax(0, 1fr); }
 body.zonder-verkeer #verkeer { display: none; }
 main { padding: 16px 20px 40px; min-width: 0; }
@@ -182,7 +184,7 @@ table.status td.toel { color: #333; }
 .telling .waar { color: var(--zacht); font-size: 12px; margin-top: 6px; word-break: break-all; }
 
 /* API-verkeer */
-#verkeer { background: #10161c; color: #d7e0e6; border-left: 1px solid #000; position: sticky; top: 46px; height: calc(100vh - 46px); overflow: auto; font-size: 14.5px; }
+#verkeer { background: #10161c; color: #d7e0e6; border-left: 1px solid #000; position: sticky; top: 46px; height: calc(100vh - 46px); overflow: auto; font-size: 14.5px; scrollbar-width: thin; scrollbar-color: #3a4854 #10161c; }
 .verkeer-kop { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #26313b; position: sticky; top: 0; background: #10161c; z-index: 1; }
 .verkeer-kop span { flex: 1; color: #8fa1ad; }
 .verkeer-kop button { background: none; border: 1px solid #3a4854; color: #d7e0e6; border-radius: 3px; cursor: pointer; }
@@ -205,6 +207,14 @@ table.status td.toel { color: #333; }
 .reeks { padding: 6px 12px; color: #8fa1ad; }
 
 @media (max-width: 1000px) { .romp { grid-template-columns: 1fr; } #verkeer { position: static; height: auto; max-height: 60vh; } }
+/* Breed scherm: resultaat en API-verkeer schuiven elk apart, elk met de schuifbalk aan de eigen rechterkant. */
+@media (min-width: 1001px) {
+  body:has(> .romp) { height: 100vh; display: flex; flex-direction: column; overflow: hidden; } /* niet de inlogpagina */
+  .kop { position: static; flex: none; }
+  .romp { flex: 1; min-height: 0; }
+  main { overflow: auto; }
+  #verkeer { position: static; height: auto; }
+}
 
 /* curl in het paneel: voluit, groot genoeg voor de zaal */
 .details pre.curl { color: #b9f6ca; border: 1px solid #2e7d32; font-size: 13.5px; }

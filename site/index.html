@@ -21,7 +21,8 @@
       <a href="#controle" data-scherm="controle" title="Achter de demo: diensten, datakwaliteit en data-aanwas">Datacontrole</a>
       <a href="#rm=14948" data-scherm="object" id="nav-object" class="rechts" title="Het overzicht van het laatst gekozen monument (eerst: de kerk van Elst)">Object</a>
     </nav>
-    <label class="schakel"><input type="checkbox" id="toon-verkeer" checked> API-verkeer</label>
+    <button type="button" id="reset" title="Maak het scherm, de zoekbalken en het API-verkeer leeg">Reset</button>
+    <label class="schakel"><input type="checkbox" id="toon-verkeer" autocomplete="off" checked> API-verkeer</label>
   </header>
 
   <div class="romp">
@@ -33,7 +34,7 @@
         <span id="verkeer-telling"></span>
         <button type="button" id="verkeer-wis">wissen</button>
       </div>
-      <p class="verkeer-uitleg">Elke regel is één vraag die deze pagina zojuist aan een bron stelde, met hoe snel het antwoord kwam en hoeveel het opleverde. De nieuwste staat bovenaan. De pagina slaat zelf niets op. Klik op een regel voor de techniek: de URL, de vraag, het antwoord, en dezelfde vraag als <strong>curl</strong>-opdracht voor in een terminal.</p>
+      <p class="verkeer-uitleg">Elke regel is één vraag aan een bron. Klik voor de techniek en de <strong>curl</strong>-opdracht.</p>
       <ol id="verkeer-lijst"></ol>
     </aside>
   </div>
@@ -41,16 +42,14 @@
   <template id="t-zoek">
     <h1 class="sr">Zoeken in alle bronnen</h1>
     <ol class="stappenbalk" aria-label="Waar ben je"><li class="nu"><span>1</span> Zoek</li><li class="nu"><span>2</span> Kies een treffer</li><li><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
-    <p class="uitleg">Typ een naam of plaats. Elke kolom is een bron. Klik bij een treffer op <strong>Bekijk overzicht</strong>: dan krijg je één pagina met de kaart en alles wat de bronnen over dat monument of die plek weten. Rechts staat elke vraag die de pagina aan een bron stelt. <a href="#hulp">Meer uitleg</a></p>
+    <p class="uitleg">Typ een naam of plaats. Elke kolom is een bron. <a href="#hulp">Meer uitleg</a></p>
     <section class="zoekbalk">
       <form id="zoekform">
         <input id="q" type="search" autocomplete="off" aria-label="Zoekvraag" placeholder="Zoek in alle bronnen, bv. tempels Elst">
         <button type="submit">Zoek</button>
       </form>
-      <p class="voorbeelden">Probeer: <a href="#zoek=tempels%20Elst">tempels Elst</a> · <a href="#zoek=Grote%20Kerk%20Elst">Grote Kerk Elst</a> · <a href="#zoek=Valkhof">Valkhof</a> · <a href="#zoek=Schokland">Schokland</a> · <a href="#zoek=Kinderdijk%20molens">Kinderdijk molens</a>
-        · door de tijd: <a href="#zoek=gemeente%20Elst">gemeente Elst</a> · <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a> · <a href="#zoek=gemeente%20Molenaarsgraaf">gemeente Molenaarsgraaf</a>
-        · in een gebied: <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> · <a href="#zoek=werelderfgoed%20Beemster">werelderfgoed Beemster</a></p>
-      <p class="kiesgebied"><label>Welke monumenten liggen in een gezicht of werelderfgoed? <select id="kies-gebied"><option value="">Kies een gebied…</option></select></label></p>
+      <p class="voorbeelden">Probeer: <a href="#zoek=tempels%20Elst">tempels Elst</a> · <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a> · <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> · <a href="#voorbeelden">meer voorbeelden</a></p>
+      <p class="kiesgebied"><label>Monumenten in een gezicht of werelderfgoed: <select id="kies-gebied"><option value="">Kies een gebied…</option></select></label></p>
     </section>
     <div id="zoekkaart" class="kaart"></div>
     <section id="kolommen" class="kolommen"></section>
@@ -64,14 +63,14 @@
       <span class="bronregel">of klik op de kaart om een plek te openen</span>
     </form>
     <ol class="stappenbalk" aria-label="Waar ben je"><li><span>1</span> Zoek</li><li><span>2</span> Kies een treffer</li><li class="nu"><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
-    <p class="uitleg">Dit is het overzicht van één monument of plek, live opgevraagd bij de bronnen: het register, de kaart, beelden, rapporten en boeken, de gemeente door de tijd en de kaartlagen. Onder de kaart: een schuif voor het landschap van 9000 v.Chr. tot nu en knoppen voor oude kaarten. <a href="#hulp">Meer uitleg</a></p>
+    <p class="uitleg">Alles over één monument of plek, live uit de bronnen. <a href="#hulp">Meer uitleg</a></p>
     <section class="objectkop" id="objectkop"><p class="laden">Ophalen…</p></section>
     <div class="kaartvak">
       <div id="objectkaart" class="kaart"></div>
       <div class="tijdschuif">
         <label for="tijd">Landschap: <strong id="tijd-label">nu</strong></label>
         <input id="tijd" type="range" min="0" max="13" value="13" step="1">
-        <span class="bronregel">Eén laag tegelijk: het landschap van toen, of een oude kaart hieronder. Bron landschap: paleogeografische kaarten, RCE-geodiensten (WMS)</span>
+        <span class="bronregel">Bron: paleogeografische kaarten, RCE-geodiensten (WMS)</span>
       </div>
       <div class="oudekaart" id="oudekaart"><p class="laden">Oude kaarten zoeken…</p></div>
     </div>
@@ -97,13 +96,13 @@
   <template id="t-dossier">
     <h1 class="sr">Overzicht op naam</h1>
     <ol class="stappenbalk" aria-label="Waar ben je"><li><span>1</span> Zoek</li><li><span>2</span> Kies een treffer</li><li class="nu"><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
-    <p class="uitleg">Overzicht op naam, voor een plek die geen rijksmonument is (bijvoorbeeld een archeologisch terrein). De pagina zoekt de naam op in de kennisregistratie, verzamelt de sleutels (zaaknummer, naam, ligging) en haalt daarmee alles op uit de andere bronnen. Bij elk onderdeel staat via welke sleutel het gevonden is. Is het een rijksmonument, dan ga je vanzelf naar het overzicht met kaart.</p>
+    <p class="uitleg">Overzicht op naam, ook voor een plek die geen rijksmonument is. <a href="#hulp">Meer uitleg</a></p>
     <section class="zoekbalk">
       <form id="dossierform">
         <input id="dossier-q" type="search" autocomplete="off" aria-label="Naam van een plek of object" placeholder="bv. Huis de Groote Scheere">
         <button type="submit">Maak overzicht</button>
       </form>
-      <p class="voorbeelden">Probeer: <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a> · <a href="#dossier=Grote%20Kerk%20Elst">Grote Kerk Elst</a> · <a href="#dossier=Valkhof%20Nijmegen">Valkhof Nijmegen</a> · <a href="#dossier=Nieuwe%20Kerk%20Delft">Nieuwe Kerk Delft</a> · <a href="#dossier=Hazendonk">Hazendonk</a> · <a href="#dossier=Schokland">Schokland</a></p>
+      <p class="voorbeelden">Probeer: <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a> · <a href="#dossier=Grote%20Kerk%20Elst">Grote Kerk Elst</a> · <a href="#dossier=Hazendonk">Hazendonk</a></p>
     </section>
     <section class="dossierstappen"><h2>Zo is dit overzicht gemaakt</h2><ol id="dossier-stappen"></ol></section>
     <section class="dossierkern" id="dossier-kern"></section>

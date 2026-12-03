@@ -225,11 +225,42 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
   return kolom;
 }
 
+// Keuzelijst met alle gezichten en werelderfgoed: "welke monumenten liggen in …" is dan één klik.
+// uitgesteld: de lijst pas ophalen als de keuzelijst wordt aangeraakt (het lege scherm na Reset).
+function gebiedskeuze(kg, uitgesteld = false) {
+  if (!kg) return;
+  kg.addEventListener('change', () => { if (kg.value) location.hash = `zoek=${kg.value}`; });
+  let gevuld = false;
+  const vul = () => {
+    if (gevuld) return;
+    gevuld = true;
+    gebiedenLijst().then(lijst => {
+      for (const [titel, soorten] of [['Werelderfgoed', ['werelderfgoed', 'bufferzone']], ['Beschermde stads- en dorpsgezichten', ['gezicht']]]) {
+        const groep = document.createElement('optgroup'); groep.label = titel;
+        for (const g of lijst.filter(x => soorten.includes(x.soort))) { const o = el('option', null, g.soort === 'bufferzone' ? `${g.naam} (bufferzone)` : g.naam); o.value = g.code; groep.append(o); }
+        kg.append(groep);
+      }
+    }).catch(() => { gevuld = false; });
+  };
+  if (!uitgesteld) return vul();
+  for (const soort of ['pointerenter', 'focus']) kg.addEventListener(soort, vul);
+}
+
 function toonZoek(q) {
   $('scherm').replaceChildren($('t-zoek').content.cloneNode(true));
   $('q').value = q;
   if (!/^gemeente\s/i.test(q)) laatsteVraag = q;
   $('zoekform').addEventListener('submit', ev => { ev.preventDefault(); const v = $('q').value.trim(); if (v) location.hash = `zoek=${encodeURIComponent(v)}`; });
+  const kg = $('kies-gebied');
+  if (!q) {
+    // Leeg scherm (na Reset): alleen de zoekbalk. Geen kaart, geen kolommen en geen vragen aan de bronnen;
+    // de lijst met gebieden wordt pas opgehaald als iemand hem aanraakt, zodat het API-verkeer leeg blijft.
+    $('zoekkaart').hidden = true;
+    document.querySelectorAll('#scherm .stappenbalk li.nu')[1]?.classList.remove('nu');
+    gebiedskeuze(kg, true);
+    $('q').focus();
+    return;
+  }
   const map = maakKaart('zoekkaart');
   const laag = L.featureGroup().addTo(map);
   let gezet = false;
@@ -241,18 +272,7 @@ function toonZoek(q) {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set, naamBijNummer, puntBijNummer, gebied));
     for (const n of NOG_NIET) kolommen.append(el('article', 'kolom grijs', el('header', null, el('h2', null, n.naam), el('p', null, n.reden))));
   };
-  // Keuzelijst met alle gezichten en werelderfgoed: "welke monumenten liggen in …" is dan één klik.
-  const kg = $('kies-gebied');
-  if (kg) {
-    kg.addEventListener('change', () => { if (kg.value) location.hash = `zoek=${kg.value}`; });
-    gebiedenLijst().then(lijst => {
-      for (const [titel, soorten] of [['Werelderfgoed', ['werelderfgoed', 'bufferzone']], ['Beschermde stads- en dorpsgezichten', ['gezicht']]]) {
-        const groep = document.createElement('optgroup'); groep.label = titel;
-        for (const g of lijst.filter(x => soorten.includes(x.soort))) { const o = el('option', null, g.soort === 'bufferzone' ? `${g.naam} (bufferzone)` : g.naam); o.value = g.code; groep.append(o); }
-        kg.append(groep);
-      }
-    }).catch(() => {});
-  }
+  gebiedskeuze(kg);
   // "stadsgezicht Dordrecht", "werelderfgoed Beemster", "gezicht:1496": een gebied. Dan is de vraag: wat ligt erin?
   if (gv) {
     const info = el('section', 'zoekset gebied', el('p', 'laden', 'Gebied opzoeken…'));
@@ -1027,7 +1047,7 @@ function route() {
   const [scherm, waarde] = h.includes('=') ? [h.slice(0, h.indexOf('=')), h.slice(h.indexOf('=') + 1)] : [h, ''];
   const objectscherm = ['rm', 'vondst', 'plek'].includes(scherm);
   const controle = ['controle', 'status', 'kwaliteit', 'aanwas'].includes(scherm);
-  window.scrollTo(0, 0); // elk scherm begint bovenaan
+  window.scrollTo(0, 0); $('scherm').scrollTo(0, 0); // elk scherm begint bovenaan (op een breed scherm schuift het resultaat zelf)
   document.querySelectorAll('.kop nav a').forEach(a => a.classList.toggle('actief', a.dataset.scherm === (objectscherm ? 'object' : controle ? 'controle' : scherm || 'zoek')));
   if (objectscherm) onthoudObject(`#${scherm}=${waarde}`);
   if (scherm === 'rm' && /^\d+$/.test(waarde)) return toonObject(waarde);
@@ -1042,8 +1062,17 @@ function route() {
   if (scherm === 'kwaliteit') return toonKwaliteit($('scherm'));
   if (scherm === 'aanwas') return toonAanwas($('scherm'));
   if (scherm === 'schaal') return toonSchaal();
-  return toonZoek(scherm === 'zoek' && waarde ? waarde : 'tempels Elst');
+  // "#zoek=" zonder vraag is het lege scherm (na Reset); zonder hash begint de demo met Elst.
+  return toonZoek(scherm === 'zoek' && waarde ? waarde : h === 'zoek=' ? '' : 'tempels Elst');
 }
+
+// Reset: scherm, zoekbalken en API-verkeer leeg, en het onthouden object vergeten. De pagina laadt opnieuw, zodat
+// ook vragen die nog onderweg zijn stoppen en niets van het vorige scherm blijft hangen.
+$('reset').addEventListener('click', () => {
+  try { sessionStorage.removeItem(OBJECT_SLEUTEL); } catch { /* privémodus */ }
+  history.replaceState(null, '', '#zoek=');
+  location.reload();
+});
 
 $('toon-verkeer').addEventListener('change', e => document.body.classList.toggle('zonder-verkeer', !e.target.checked));
 $('verkeer-wis').addEventListener('click', clearLog);
