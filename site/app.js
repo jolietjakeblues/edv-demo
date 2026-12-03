@@ -1,7 +1,7 @@
 // LDV-demo: één zoekvraag naar alle Elastic-services, een objectscherm per rijksmonument (SPARQL, Elastic, WFS)
 // en een paneel dat elke aanroep toont. Geen eigen database, geen kopieën: alles live uit de LDV en de RCE-geodiensten.
 import { onLog, clearLog, asCurl, elastic, sparql, LDV, GEO } from './api.js';
-import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list } from './bronnen.js';
+import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list, IS_RM, SPARQL_IS_RM, STATUS_RM, statusVan } from './bronnen.js';
 import { SELECTIE, TIJDLAGEN, wfsOpPunt, alleLagen, generiek } from './kaartlagen.js';
 import { geometryFor, mapGeometryFor } from './geo.js';
 import { zoekset, puntDoorDeTijd, grens, TYPE_LABEL } from './tijd.js';
@@ -374,8 +374,9 @@ async function toonObject(rm) {
   const laag = L.featureGroup().addTo(map);
   kiesbalk(map);
 
-  const rijen = await sparql('Register (rce/cho)', 'rce/cho', `${CEO}SELECT DISTINCT ?rm ?naam ?adres ?plaats ?wkt ?omschrijving ?datum WHERE {
+  const rijen = await sparql('Register (rce/cho)', 'rce/cho', `${CEO}SELECT DISTINCT ?rm ?naam ?adres ?plaats ?wkt ?omschrijving ?datum ?status WHERE {
   ?rm ceo:rijksmonumentnummer "${rm}" .
+  OPTIONAL { GRAPH <https://linkeddata.cultureelerfgoed.nl/graph/instanties-rce> { ?rm ceo:heeftJuridischeStatus ?status } }
   OPTIONAL { ?rm ceo:heeftNaam/ceo:naam ?naam }
   OPTIONAL { ?rm ceo:heeftBasisregistratieRelatie/ceo:heeftBAGRelatie ?bag . ?bag ceo:volledigAdres ?adres . OPTIONAL { ?bag ceo:woonplaatsnaam ?plaats } }
   OPTIONAL { ?rm ceo:heeftGeometrie/geo:asWKT ?wkt }
@@ -388,10 +389,17 @@ async function toonObject(rm) {
   const wkts = uniek('wkt');
   const vlak = geometryFor({ [WKT]: wkts.filter(w => /POLYGON/i.test(w)) });
   const punt = geometryFor({ [WKT]: wkts }) ?? vlak;
-  const titel = r0.naam || [uniek('adres')[0], uniek('plaats')[0]].filter(Boolean).join(', ') || `Rijksmonument ${rm}`;
+  // De juridische status bepaalt of dit een rijksmonument is; het nummer en de klasse zeggen dat niet.
+  const statussen = uniek('status');
+  const isRm = statussen.includes(STATUS_RM);
+  const soort = isRm ? 'Rijksmonument' : statussen.length ? 'Geen rijksmonument, monumentnummer' : 'Monumentnummer';
+  const titel = r0.naam || [uniek('adres')[0], uniek('plaats')[0]].filter(Boolean).join(', ') || `${soort} ${rm}`;
   kop.replaceChildren(
     el('h1', null, titel),
-    el('p', 'sub', `Rijksmonument ${rm}`, uniek('adres').length ? ` · ${uniek('adres').join('; ')}` : '', uniek('plaats').length ? `, ${uniek('plaats')[0]}` : '', r0.datum ? ` · ingeschreven ${r0.datum}` : '', ' · ', link(r0.rm, 'in de LDV')),
+    isRm ? '' : el('p', 'foutmelding', statussen.length
+      ? 'Let op: dit object heeft niet de juridische status “rijksmonument” (het is afgevoerd, niet aangewezen of voorbeschermd). Het staat wel met dit nummer in de kennisregistratie.'
+      : 'Let op: bij dit object staat geen juridische status in de kennisregistratie.'),
+    el('p', 'sub', `${soort} ${rm}`, uniek('adres').length ? ` · ${uniek('adres').join('; ')}` : '', uniek('plaats').length ? `, ${uniek('plaats')[0]}` : '', r0.datum ? ` · ingeschreven ${r0.datum}` : '', ' · ', link(r0.rm, 'in de LDV')),
     r0.omschrijving ? el('p', 'omschrijving', kort(r0.omschrijving, 700)) : '',
     el('p', 'bronregel', 'Omschrijving: formeel standpunt van de RCE (ceo:formeelStandpunt true). Bron: SPARQL op rce/cho.'));
   if (vlak) tekenGeometrie(laag, vlak, '#c0392b');
@@ -782,6 +790,8 @@ const buurtVak = (lat, lon) => L.latLngBounds([lat - BUURT_D, lon - BUURT_D * 1.
 // achter: groot vlak (gezicht, werelderfgoed), alleen de omtrek en niet klikbaar.
 const BUURT_SOORT = {
   Rijksmonument: { naam: 'Rijksmonumenten', kort: 'rijksmonumenten', kleur: '#c0392b' },
+  // Klasse Rijksmonument zonder de juridische status "rijksmonument": afgevoerd, niet aangewezen of voorbeschermd.
+  GeenRijksmonument: { naam: 'Geen rijksmonument (juridische status)', kort: 'zonder de status rijksmonument', kleur: '#95a5a6' },
   ArcheologischTerrein: { naam: 'Archeologische terreinen', kort: 'archeologische terreinen', kleur: '#6e2c00' },
   ArcheologischComplex: { naam: 'Archeologische terreinen', kort: 'archeologische complexen', kleur: '#6e2c00' },
   ArcheologischOnderzoeksgebied: { naam: 'Archeologisch onderzoek (kennisregistratie)', kort: 'onderzoeksgebieden', kleur: '#f39c12' },
@@ -809,21 +819,29 @@ async function blokBuurt(lat, lon, map) {
       const K = `https://linkeddata cultureelerfgoed nl/def/ceo-elastic#klasse`;
       // Kennisregistratie: rijksmonumenten eerst in de lijst, en een telling per soort.
       const body = key === 'erfgoed'
-        ? { size: 1500, track_total_hits: true, query: { bool: { filter: [vak], should: [{ constant_score: { filter: bron.voorkeur, boost: 6 } }] } }, aggs: { soort: { terms: { field: K, size: 20 } } } }
+        ? { size: 1500, track_total_hits: true, query: { bool: { filter: [vak], should: [{ constant_score: { filter: bron.voorkeur, boost: 6 } }] } }, aggs: { soort: { terms: { field: K, size: 20 } }, rm: { filter: IS_RM } } }
         : { size: 500, track_total_hits: true, query: vak };
       const r = await elastic(`${bron.naam}: in de buurt`, bron.pad, body);
       totaal += r.hits.total.value; b.zet(totaal);
       for (const h of r.hits.hits) {
         const geom = geometryFor(h._source);
         if (!geom) continue;
-        const s = BUURT_SOORT[key === 'erfgoed' ? (eerste(h._source, K) ?? '').split('#').pop() : key] ?? { naam: bron.naam };
+        let soort = key === 'erfgoed' ? (eerste(h._source, K) ?? '').split('#').pop() : key;
+        if (soort === 'Rijksmonument' && statusVan(h._source) !== 'rijksmonument') soort = 'GeenRijksmonument';
+        const s = BUURT_SOORT[soort] ?? { naam: bron.naam };
         if (!lagen.has(s.naam)) lagen.set(s.naam, { kleur: s.kleur ?? bron.kleur, achter: s.achter, items: [] });
         lagen.get(s.naam).items.push({ geom, bron, h });
       }
       const ul = el('ul');
       for (const h of r.hits.hits.slice(0, 4)) { const k = bron.kaart(h._source); ul.append(el('li', null, link(k.link, kort(k.titel ?? h._id, 120)), k.sub ? el('div', 'bronregel', k.sub) : '', k.rm ? objectLink(k.rm) : '', dansKnop(k))); }
       const telling = r.aggregations?.soort.buckets.length
-        ? r.aggregations.soort.buckets.map(x => { const s = x.key.split('#').pop(); return `${nl(x.doc_count)} ${BUURT_SOORT[s]?.kort ?? s}`; }).join(', ')
+        ? r.aggregations.soort.buckets.flatMap(x => {
+          const s = x.key.split('#').pop();
+          if (s !== 'Rijksmonument') return [`${nl(x.doc_count)} ${BUURT_SOORT[s]?.kort ?? s}`];
+          // Alleen wat de juridische status "rijksmonument" heeft, telt als rijksmonument; de rest apart.
+          const echt = r.aggregations.rm.doc_count, rest = x.doc_count - echt;
+          return [`${nl(echt)} rijksmonumenten`, ...(rest ? [`${nl(rest)} ${BUURT_SOORT.GeenRijksmonument.kort}`] : [])];
+        }).join(', ')
         : `${nl(r.hits.total.value)} treffers`;
       vak2.replaceChildren(el('strong', null, bron.naam), ' ', el('span', 'bronregel', telling), ul);
     } catch (e) { vak2.replaceChildren(el('strong', null, bron.naam), el('p', 'foutmelding', e.message)); }
@@ -840,7 +858,7 @@ function tekenBuurt(map, vb, lagen) {
   L.rectangle(vb, { pane: 'gebied', interactive: false, color: '#154273', weight: 1.5, dashArray: '5 5', fill: false }).addTo(map);
   const canvas = L.canvas({ pane: 'buurt', padding: 0.5 });
   // Vaste volgorde in de lagenknop (de antwoorden komen in willekeurige volgorde binnen).
-  const volgorde = ['Rijksmonument', 'ArcheologischTerrein', 'ArcheologischOnderzoeksgebied', 'akb', 'Vondstlocatie', 'bone', 'radar', 'Gezicht', 'Werelderfgoed'].map(s => BUURT_SOORT[s].naam);
+  const volgorde = ['Rijksmonument', 'GeenRijksmonument', 'ArcheologischTerrein', 'ArcheologischOnderzoeksgebied', 'akb', 'Vondstlocatie', 'bone', 'radar', 'Gezicht', 'Werelderfgoed'].map(s => BUURT_SOORT[s].naam);
   const plaats = naam => (volgorde.indexOf(naam) + 1) || 99;
   const groepen = [...lagen].sort(([a], [b]) => plaats(a) - plaats(b)).map(([naam, l]) => [naam, l, L.layerGroup().addTo(map)]);
   const popup = (bron, h) => () => {
@@ -974,7 +992,9 @@ async function toonSchaal() {
   };
   for (const bron of BRONNEN.filter(b => b.pad)) telling(`${bron.naam}`, `Elastic ${bron.dienst}`, elastic(`${bron.naam}: totaal`, bron.pad, { size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}) }).then(d => d.hits.total.value));
   telling('muurschilderingen', 'SPARQL rce/Muurschilderingen', sparql('Telling muurschilderingen', 'rce/Muurschilderingen', 'PREFIX schema: <https://schema.org/>\nSELECT (COUNT(?p) AS ?n) WHERE { GRAPH <https://linkeddata.cultureelerfgoed.nl/rce/Muurschilderingen/graphs/muurschilderingen-latest-graph> { ?p a schema:Painting } }').then(r => r[0].n));
-  telling('rijksmonumenten in de kennisregistratie', 'SPARQL rce/cho', sparql('Telling rijksmonumenten', 'rce/cho', `${CEO}SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { ?s a ceo:Rijksmonument }`).then(r => r[0].n));
+  // Een rijksmonument is wat de juridische status "rijksmonument" heeft, niet alles van de klasse ceo:Rijksmonument
+  // (daarin zitten ook ruim 4.000 objecten met de status "geen rijksmonument").
+  telling('rijksmonumenten (juridische status “rijksmonument”)', 'SPARQL rce/cho, graph instanties-rce', sparql('Telling rijksmonumenten (juridische status)', 'rce/cho', `${CEO}SELECT (COUNT(DISTINCT ?s) AS ?n) WHERE { ${SPARQL_IS_RM('?s')} }`).then(r => r[0].n));
   telling('zaakkoppelingen (ceo:heeftZaak)', 'SPARQL rce/cho', sparql('Telling zaakkoppelingen', 'rce/cho', `${CEO}SELECT (COUNT(*) AS ?n) WHERE { ?s ceo:heeftZaak ?z }`).then(r => r[0].n));
   telling('kaartlagen bij de RCE-geodiensten, zonder test- en bewerkingslagen', 'inventaris van 23 november (lagen.json)', fetch('lagen.json').then(r => r.json()).then(l => l.length));
 }

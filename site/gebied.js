@@ -5,7 +5,7 @@
 //   bron met rijksmonumentnummers   -> wat hoort bij de rijksmonumenten in het vlak
 //   anders                          -> op de naam van het gebied
 import { elastic } from './api.js';
-import { BRONNEN, eerste } from './bronnen.js';
+import { BRONNEN, eerste, IS_RM } from './bronnen.js';
 import { zoekSoepel } from './zoek.js';
 
 const P = 'https://linkeddata cultureelerfgoed nl/def/ceo-elastic#';
@@ -87,7 +87,9 @@ export async function laadGebied(g) {
 
 const vorm = (g, veld, relation) => ({ geo_shape: { [veld]: { shape: g.wkt, relation } } });
 const binnen = g => ({ bool: { should: [vorm(g, WKT, 'within'), vorm(g, GELEEND, 'within')], minimum_should_match: 1 } });
-const RM = { term: { [`${P}klasse`]: `${CEO}Rijksmonument` } };
+// Rijksmonument = klasse Rijksmonument én juridische status "rijksmonument" (zie IS_RM in bronnen.js). Zonder de
+// status tel je ook wat geen rijksmonument (meer) is: stadsgezicht Dordrecht 806 in plaats van het echte aantal.
+const RM = IS_RM;
 // De hoofdfunctie van een rijksmonument (in de kennisregistratie altijd formeel standpunt). Een gekozen functie
 // precies; een getypt woord via de Nederlandse analyse ("kerken" vindt "Kerk").
 const HF = `${P}hoofdfunctie`;

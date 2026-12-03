@@ -18,12 +18,26 @@ const KLASSE = {
   ArcheologischComplex: 'Archeologisch complex', Gezicht: 'Stads- of dorpsgezicht', Werelderfgoed: 'Werelderfgoed',
 };
 
+// Een rijksmonument is een object van de klasse ceo:Rijksmonument MET de juridische status "rijksmonument"
+// (ceo:heeftJuridischeStatus). De klasse alleen is niet genoeg: daarin zitten ook objecten met de status
+// "geen rijksmonument" (afgevoerd of niet aangewezen) en "voorbeschermd". Op 3 december in rce/cho: 67.496 objecten,
+// waarvan 63.133 rijksmonument, 4.356 geen rijksmonument en 7 voorbeschermd. Tel en kies dus altijd met IS_RM.
+export const STATUS_RM = 'https://data.cultureelerfgoed.nl/term/id/rn/2/b2d9a59a-fe1e-4552-9a05-3c2acddff864';
+export const KLASSE_RM = { term: { [`${ns('ceo-elastic')}klasse`]: 'https://linkeddata.cultureelerfgoed.nl/def/ceo#Rijksmonument' } };
+export const VELD_STATUS = `${ns('ceo-elastic')}heeftJuridischeStatus`;
+export const IS_RM = { bool: { filter: [KLASSE_RM, { term: { [VELD_STATUS]: STATUS_RM } }] } };
+// Hetzelfde in SPARQL (rce/cho); de status staat in de graph instanties-rce.
+export const SPARQL_IS_RM = s => `GRAPH <https://linkeddata.cultureelerfgoed.nl/graph/instanties-rce> { ${s} a ceo:Rijksmonument ; ceo:heeftJuridischeStatus <${STATUS_RM}> }`;
+// De status van een object uit de zoekdienst, als woord: 'rijksmonument', 'geen rijksmonument' of 'voorbeschermd'.
+export const statusVan = src => eerste(src, `${ns('ceo-elastic')}juridischeStatus`) ?? null;
+const STATUSWOORD = { rijksmonument: 'Rijksmonument', 'geen rijksmonument': 'Geen rijksmonument (juridische status)', voorbeschermd: 'Voorbeschermd (nog geen rijksmonument)' };
+
 export const BRONNEN = [
   {
     key: 'erfgoed', nummers: ['rijksmonumentnummer'].map(k => `${ns('ceo-elastic')}${k}`), naam: 'Kennisregistratie', dienst: 'Erfgoed-ceo', pad: 'rce/erfgoed/services/Erfgoed-ceo', kleur: '#c0392b',
     uitleg: 'rijksmonumenten, archeologie, gezichten (rce/cho)',
-    // Rijksmonumenten eerst: daar kiest de zaal een monument uit.
-    voorkeur: { term: { [`${ns('ceo-elastic')}klasse`]: 'https://linkeddata.cultureelerfgoed.nl/def/ceo#Rijksmonument' } },
+    // Rijksmonumenten eerst: daar kiest de zaal een monument uit. Alleen met de juridische status "rijksmonument".
+    voorkeur: IS_RM,
     kaart(src) {
       const p = ns('ceo-elastic');
       const klasse = (eerste(src, `${p}klasse`) ?? '').split('#').pop();
@@ -31,9 +45,12 @@ export const BRONNEN = [
       const nummer = rm ?? eerste(src, `${p}cultuurhistorischObjectnummer`);
       const titel = eerste(src, `${p}naam`) ?? eerste(src, `${p}locatienaam`) ?? eerste(src, `${p}volledigAdres`) ?? eerste(src, `${p}type`) ?? 'zonder naam';
       const plaats = eerste(src, `${p}woonplaatsnaam`) ?? eerste(src, `${p}gemeente`);
+      // Bij de klasse Rijksmonument zegt de juridische status wat het is; zonder status in de zoekdienst: dat erbij.
+      const status = klasse === 'Rijksmonument' ? statusVan(src) : null;
+      const soort = klasse === 'Rijksmonument' ? (STATUSWOORD[status] ?? 'Object in het monumentenregister (status onbekend)') : (KLASSE[klasse] ?? klasse);
       return {
-        titel, sub: [KLASSE[klasse] ?? klasse, nummer && `nr. ${nummer}`, plaats].filter(Boolean).join(' · '),
-        tekst: eerste(src, `${p}omschrijving`) ?? eerste(src, `${p}overigeOmschrijving`), link: src['@id'], rm,
+        titel, sub: [soort, nummer && `nr. ${nummer}`, plaats].filter(Boolean).join(' · '),
+        tekst: eerste(src, `${p}omschrijving`) ?? eerste(src, `${p}overigeOmschrijving`), link: src['@id'], rm, status,
       };
     },
   },

@@ -13,7 +13,8 @@ const CEO = 'https://linkeddata.cultureelerfgoed.nl/def/ceo#';
 
 // De erfgoedobjecten en hun onderdelen, in gewone woorden. De rest staat in "alle tellingen".
 const OBJECTEN = [
-  ['Rijksmonument', 'Rijksmonumenten'], ['Complex', 'Complexen van rijksmonumenten'], ['Gezicht', 'Beschermde gezichten'],
+  // De klasse ceo:Rijksmonument telt ook objecten die juridisch geen rijksmonument zijn; de monitor telt per klasse.
+  ['Rijksmonument', 'Objecten in het monumentenregister (alle juridische statussen)'], ['Complex', 'Complexen van rijksmonumenten'], ['Gezicht', 'Beschermde gezichten'],
   ['Werelderfgoed', 'Werelderfgoed'], ['ArcheologischTerrein', 'Archeologische terreinen'],
   ['ArcheologischOnderzoeksgebied', 'Archeologische onderzoeksgebieden'], ['Vondstlocatie', 'Vondstlocaties'],
   ['Vondsten', 'Vondsten'], ['Grondsporen', 'Grondsporen'], ['ArcheologischComplex', 'Archeologische complexen'],
@@ -97,7 +98,21 @@ SELECT ?g ?i ?c WHERE { GRAPH ?g { ?i ceo:aantalInstanties ?c } } ORDER BY ?g ?i
     el('td', 'getal', op(i, laatste) == null ? '–' : nl(op(i, laatste))),
     verschilCel(vorige ? (op(i, laatste) ?? 0) - (op(i, vorige) ?? 0) : null), verschilCel(sinds(i, week)), verschilCel(sinds(i, eerste)),
     el('td', null, lijntje(lijst.map(d => op(i, d)))));
+  // Hoeveel daarvan zijn rijksmonument? Dat bepaalt de juridische status, en die telt de monitor niet per waarde.
+  // Daarom hier live uit rce/cho (graph instanties-rce).
+  const perStatus = el('p', null, el('strong', null, 'Rijksmonumenten: '), 'tellen…');
+  sparql('Rijksmonumenten per juridische status', 'rce/cho', `PREFIX ceo: <${CEO}> PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?status (COUNT(DISTINCT ?rm) AS ?n) WHERE {
+  GRAPH <https://linkeddata.cultureelerfgoed.nl/graph/instanties-rce> { ?rm a ceo:Rijksmonument ; ceo:heeftJuridischeStatus ?s }
+  GRAPH <https://data.cultureelerfgoed.nl/term/id/rn/2/thesaurus> { ?s skos:prefLabel ?status }
+} GROUP BY ?status ORDER BY DESC(?n)`).then(rijen => {
+    const n = w => Number(rijen.find(r => r.status === w)?.n ?? 0);
+    const rest = rijen.filter(r => r.status !== 'rijksmonument').map(r => `${nl(r.n)} met de status “${r.status}”`);
+    perStatus.replaceChildren(el('strong', null, `${nl(n('rijksmonument'))} rijksmonumenten`), ` op dit moment (juridische status “rijksmonument”, live uit rce/cho). De regel “Objecten in het monumentenregister” hieronder telt de hele klasse ceo:Rijksmonument; daarin zitten ook ${rest.join(' en ')}.`);
+  }).catch(e => { perStatus.replaceChildren(el('strong', null, 'Rijksmonumenten: '), `de telling per juridische status lukte niet (${e.message}). De regel hieronder telt de hele klasse ceo:Rijksmonument, ook wat juridisch geen rijksmonument is.`); });
+
   const objecten = el('section', 'statusblok', el('h2', null, 'Erfgoedobjecten'),
+    perStatus,
     el('p', 'bronregel', `Aantal in rce/cho op ${langeDatum(laatste)}, en het verschil met de vorige meting, met een week eerder en met de eerste meting. Het lijntje toont het verloop over alle meetdagen (eigen schaal per regel).`),
     el('table', 'status aanwas', kopRij('Soort', 'Nu', `Sinds ${vorige ? datum(vorige) : '–'}`, 'Sinds 7 dagen', `Sinds ${datum(eerste)}`, 'Verloop'),
       el('tbody', null, OBJECTEN.filter(([i]) => tel.has(i)).map(([i, naam]) => objectRij(i, naam)))));

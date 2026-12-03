@@ -52,7 +52,14 @@ export async function openDans(doi, vraag, titel) {
   let info;
   try {
     info = await call({ bron: `DANS: bestanden van ${doi}`, soort: 'DANS', url: `/api/dans/files?doi=${encodeURIComponent(doi)}`, tel: d => d.bestanden?.length });
-  } catch (e) { status.textContent = `DANS: ${e.message}`; return; }
+  } catch (e) {
+    // De vraag gaat naar de proxy van de eigen server (/api/dans), niet rechtstreeks naar DANS. Zeg welke server dat is
+    // en geef de weg erlangs: het rapport zelf staat bij DANS.
+    const bijDans = el('a', null, 'Open het rapport bij DANS'); bijDans.href = `https://doi.org/${doi}`; bijDans.target = '_blank';
+    status.replaceChildren(`Het rapport kon hier niet worden geopend: de proxy ${location.origin}/api/dans gaf “${e.message}”. `, bijDans,
+      '. Staat hier 404, dan draait deze pagina op een server zonder de DANS-route (bijvoorbeeld een oude versie of een kale bestandsserver).');
+    return;
+  }
   const pdfs = info.bestanden.filter(b => !b.besloten).sort((a, b) => b.grootte - a.grootte);
   if (!pdfs.length) { status.textContent = info.bestanden.length ? 'Alle PDF’s in deze dataset zijn besloten.' : 'Geen PDF in deze dataset.'; return; }
   // Woorden die al in de titel staan (meestal de plaats: "Elst") zeggen niets over de vindplek; die alleen als er niets

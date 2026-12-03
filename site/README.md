@@ -126,9 +126,25 @@ kennisregistratie (Elastic-service Erfgoed-ceo). Zelfde aanpak als de doorzoeker
   nog meer in ligt (`ligtIn`, een punt-in-vlakvraag).
 - Een treffer in de kennisregistratie die zelf een gezicht of werelderfgoed is, heeft de knop "Toon wat erin ligt".
 
-Gemeten: gezicht Dordrecht 806 rijksmonumenten (0,5 s), 26 rapporten, 123 boeken en artikelen, 12
-muurschilderingen; werelderfgoed De Beemster 92; de grachtengordel van Amsterdam 3.352. De volledige lijst staat in de
-doorzoeker; de link staat in het vak boven de kolommen.
+Gemeten op 3 december, met de juridische status rijksmonument: gezicht Dordrecht 792 rijksmonumenten (0,5 s), 26
+rapporten, 123 boeken en artikelen, 12 muurschilderingen; werelderfgoed De Beemster 88; Koloniën van Weldadigheid 154;
+de grachtengordel van Amsterdam 3.341. De volledige lijst staat in de doorzoeker; de link staat in het vak boven de
+kolommen.
+
+### Wat telt als rijksmonument
+
+Een rijksmonument is een object van de klasse `ceo:Rijksmonument` **met de juridische status "rijksmonument"**
+(`ceo:heeftJuridischeStatus` = `…/term/id/rn/2/b2d9a59a-fe1e-4552-9a05-3c2acddff864`, in de graph `instanties-rce`).
+De klasse alleen is niet genoeg: daarin zitten ook objecten met de status "geen rijksmonument" (afgevoerd of nooit
+aangewezen) en "voorbeschermd". Stand 3 december in `rce/cho`: 63.133 rijksmonument, 4.356 geen rijksmonument,
+7 voorbeschermd; samen 67.496 in de klasse.
+
+- De regel staat op één plek: `IS_RM` (Elastic) en `SPARQL_IS_RM` (SPARQL) in `bronnen.js`. Elke telling, elk filter
+  en elke kaartlaag met rijksmonumenten gebruikt die.
+- Een object zonder de status heet in de demo "Geen rijksmonument (juridische status)": grijs op de kaart, apart
+  geteld in de buurt, met een waarschuwing op het overzicht (bijvoorbeeld `#rm=515288`).
+- De Elastic-service Erfgoed-ceo is een oudere lading dan `rce/cho` en telt 63.098 met de status. De pagina Schaal en
+  Data-aanwas tellen live met SPARQL (63.133); gebieden en de buurt tellen in Elastic.
 
 ## In de buurt op de kaart (2 december)
 
@@ -145,7 +161,8 @@ op de kaart, niet alleen in het blok "In de buurt" (`blokBuurt` en `tekenBuurt` 
   Alles ligt onder het eigen object van het scherm.
 - Een plek opent ingezoomd op het vak en toont onder de kop in welk gezicht of werelderfgoed hij ligt.
 
-Gemeten bij `#plek=51.81669,4.67022` (Dordrecht, binnenstad): 483 rijksmonumenten, 93 onderzoeksgebieden, 21
+Gemeten bij `#plek=51.81669,4.67022` (Dordrecht, binnenstad): 476 rijksmonumenten (en 7 objecten zonder de
+juridische status rijksmonument, grijs op de kaart), 93 onderzoeksgebieden, 21
 rapporten, 5 dierresten, 9 plantenresten en 2 gezichten op de kaart.
 
 ## Muurschilderingen (`muur.js`, 2 december)
@@ -242,6 +259,8 @@ npx wrangler deploy
 
 `wrangler secret put` vraagt de waarde zelf; het token komt zo niet in een bestand of in de geschiedenis van de shell. Een nieuw wachtwoord (`secret put AUTH_PASS`) maakt alle sessies ongeldig.
 
+**Deployen vanuit de hoofdmap (3 december).** `npx wrangler deploy` in `C:\AI\demo` in plaats van `C:\AI\demo\site` maakte zelf een `wrangler.jsonc` met alleen statische bestanden. Het gevolg was een tweede Worker, `demo.<subdomein>.workers.dev`: de nieuwe pagina's, maar zonder inlog en zonder proxyroutes. Daar gaf een DANS-rapport "HTTP 404" en bleef de Rijkscollectie leeg. Het bestand in de hoofdmap beschrijft nu dezelfde Worker `ldv-demo` (met `main` en `run_worker_first`), dus deployen kan vanuit beide mappen. Controle na een deploy: wrangler meldt `ldv-demo`, en het adres vraagt om in te loggen. De Worker `demo` kan weg met `npx wrangler delete --name demo`.
+
 ## Datacontrole: diensten, datakwaliteit en data-aanwas (`status.js`, `aanwas.js`, 3 december)
 
 Sinds 3 december een eigen onderdeel in het menu, met drie pagina's als tabbladen. Het neemt de aanpak over van twee
@@ -294,8 +313,9 @@ dat zegt niets over de dienst (zelfde regel als de cockpit).
   - alle tellingen, ingeklapt; links naar het dashboard van de monitor en naar `rce/diff-cho`.
   De monitor vergelijkt tellingen, geen losse triples. De reeks begint op 23 november 2026.
 
-Stand 3 december (meting van 2 december): 8 meetdagen, geen meting op 28 november en 1 december; rijksmonumenten 67.496
-(onveranderd sinds 23 november), onderzoeksgebieden +153, vondsten +203, zaken +239. De grootste sprong:
+Stand 3 december (meting van 2 december): 8 meetdagen, geen meting op 28 november en 1 december; de klasse
+`ceo:Rijksmonument` telt 67.496 objecten (onveranderd sinds 23 november), waarvan 63.133 met de juridische status
+rijksmonument (live geteld in rce/cho; de monitor telt per klasse, niet per status), onderzoeksgebieden +153, vondsten +203, zaken +239. De grootste sprong:
 `ceo:heeftVertrouwelijkAanduiding` van 253.162 naar 491.488 (+238.326) zonder dat het aantal objecten meegroeit; dat
 wijst op een wijziging in de verwerking, na te vragen bij de bron.
 
