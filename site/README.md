@@ -69,6 +69,20 @@ Gemeten op 3 december, oude naast nieuwe zoeklogica, voor alle zoekvragen uit de
 
 Dierresten, plantenresten en de Rijkscollectie blijven 0. Verder verandert alleen "Grote Kerk Dordrecht" een beetje (door "Groote Kerk"): Rijkscollectie 7 → 8 (ook op het overzicht van rijksmonument 13417: "Stadhuis te Dordrecht, Groote Kerk te Dordrecht"), beeldbank 78 → 83, bibliotheek 55 → 58. "tempels Elst", "Grote Kerk Elst", "Nieuwe Kerk Delft" en de knop Kerk in stadsgezicht Dordrecht geven hetzelfde als eerst. Een vraag met `AND`, `OR`, `"…"` of `*` gaat ongewijzigd door.
 
+**Wie het maakte telt niet mee (3 december).** "Nieuwe Kerk Delft" gaf bij de dierresten een kerk in Eindhoven en een huis in Kerk-Avezaath: "Nieuwe" stond in de periode (Nieuwe tijd), "Kerk" in het soort vindplaats en "Delft" bij de onderzoeker (een bureau in Delft). In BoneInfo staat "Delft" 461 keer, waarvan 436 keer alleen zo. Elke bron heeft daarom een lijst `bijzaak` in `bronnen.js`: de velden die zeggen wie het record maakte of uitgaf, niet waar het over gaat.
+
+| Bron | Telt niet mee |
+|---|---|
+| Dierresten (BoneInfo) | onderzoeker, onderzoeksinstantie, opdrachtgever, invoerder |
+| Plantenresten (RADAR) | onderzoeksinstantie |
+| AKB en Bibliotheek | uitgever, plaats van uitgave |
+
+Een woord dat alleen in zo'n veld staat, telt in geen enkele trap mee (in `qs()`: die velden wegen 0, en `min_score` laat een record vallen dat alleen daarop scoort). De auteur telt wel mee. Uitzondering: bij één los woord dat verder nergens staat, zoekt de bron als laatste ook in die velden, en zegt dat erbij.
+
+Gemeten: "Nieuwe Kerk Delft" dierresten 3 → 0, bibliotheek 70 → 67, AKB 218 → 217; "Grote Kerk Dordrecht" bibliotheek 58 → 57. De getallen uit het draaiboek blijven gelijk ("tempels Elst" 6, 14, 15, 5; "tempel Grote Kerk Elst" één rapport; De Groote Scheere).
+
+Nog open: de AKB geeft op "Nieuwe Kerk Delft" 217 rapporten, de meeste niet uit Delft. Daar telt een plaats mee die alleen in de tekst van het rapport is herkend (`plaatsInTekst`, en ook `begrip`: daar staan plaatsnamen tussen). Zonder die twee velden blijven er 3 over, alle uit Delft, maar dan vallen ook goede treffers weg ("tempels Elst" 14 → 11, "Schokland" 96 → 22).
+
 **Dossier** (`#dossier=<naam>`, eigen menuknop, en een link "Maak een dossier van …" op het zoekscherm): één plek, alles bij elkaar, met bij elk onderdeel via welke sleutel het gevonden is. De stappen staan los op de pagina ("Zo is dit dossier gemaakt"), met uitkomst en duur; de aanroepen zelf staan in het paneel API-verkeer.
 
 | Stap | Wat |

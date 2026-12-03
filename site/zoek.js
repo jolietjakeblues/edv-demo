@@ -7,6 +7,8 @@
 //   4. bij drie of meer woorden: zonder het eerste of laatste woord, het meest algemene van die twee ("Huis de Groote
 //      Scheere" zonder "huis").
 // Zo geeft een bron die echt niets heeft ook niets, in plaats van ruis. De hele zin weegt het zwaarst.
+// In elke trap geldt: een woord moet staan in wat het record beschrijft, niet alleen bij wie het maakte of uitgaf
+// (onderzoeker, uitgever, plaats van uitgave; "bijzaak" in bronnen.js). Alleen bij één los woord mag dat als laatste wel.
 // Een vraag met AND, OR, NOT, "…" of * gaat ongewijzigd door (voor wie precies wil zoeken).
 // Per woord een eigen deelvraag: zo mag "tempel" in de samenvatting staan en "Elst" in de plaats. Met één
 // query_string en default_operator AND moeten alle woorden in hetzelfde veld staan zodra velden verschillende
@@ -38,10 +40,14 @@ export function spelling(woord) {
   uit.delete(w);
   return [...uit].slice(0, 4);
 }
-const qs = (w, vaag) => {
-  if (vaag && w.length >= 5) return { query_string: { query: `${esc(w)}~1`, fuzzy_prefix_length: 2 } };
-  const v = spelling(w);
-  return { query_string: { query: v.length ? `(${[w, ...v].map(esc).join(' OR ')})` : esc(w) } };
+// bijzaak: de velden van een bron die zeggen wie het record maakte of uitgaf (zie bronnen.js). Een woord dat alleen
+// daar staat, telt niet: in BoneInfo staat "Delft" 461 keer, waarvan 436 keer alleen als vestigingsplaats van de
+// onderzoeker. Die velden wegen 0 (^0), en min_score laat een record vallen dat alleen daarop scoort.
+const qs = (w, vaag, bijzaak) => {
+  const v = vaag && w.length >= 5 ? null : spelling(w);
+  const q = v ? { query: v.length ? `(${[w, ...v].map(esc).join(' OR ')})` : esc(w) } : { query: `${esc(w)}~1`, fuzzy_prefix_length: 2 };
+  if (!bijzaak?.length) return { query_string: q };
+  return { function_score: { query: { query_string: { ...q, fields: ['*', ...bijzaak.map(f => `${f}*^0`)], lenient: true } }, min_score: 1e-9 } };
 };
 
 export function ontleed(q) {
@@ -59,11 +65,11 @@ const NAAMVOORVOEGSEL = new Set(['huis', 'kasteel', 'slot', 'havezate', 'borg', 
 
 // delen: [{ w, vaag, optioneel }]; alle delen moeten voorkomen, behalve een optioneel deel (dat telt alleen mee in de
 // volgorde). De hele zin en de zin zonder weggelaten of optioneel woord wegen extra.
-function vraag(o, delen) {
+function vraag(o, delen, bijzaak) {
   const verplicht = delen.filter(d => !d.optioneel);
   const zinnen = [...new Set([o.woorden, verplicht.map(d => d.w)].filter(z => z.length > 1).map(z => `"${z.map(esc).join(' ')}"`))];
   return { bool: {
-    must: verplicht.map(d => qs(d.w, d.vaag)),
+    must: verplicht.map(d => qs(d.w, d.vaag, bijzaak)),
     should: [...zinnen.map(z => ({ query_string: { query: z, boost: 4 } })), ...delen.filter(d => d.optioneel).map(d => ({ query_string: { ...qs(d.w).query_string, boost: 2 } }))],
   } };
 }
@@ -107,16 +113,21 @@ export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenSt
     catch { return elastic(`${label}, zonder markering`, bron.pad, body); }
   };
   if (o.expert) return { d: await stuur({ query_string: { query: o.ruw } }, naam), trap: { label: 'precies zoals getypt' }, nr: 0, o };
-  const n = o.woorden.length;
+  const n = o.woorden.length, B = bron.bijzaak;
   const voorvoegsel = n >= 3 && NAAMVOORVOEGSEL.has(o.woorden[0].toLowerCase());
-  const streng = { d: await stuur(vraag(o, o.woorden.map((w, i) => ({ w, optioneel: voorvoegsel && i === 0 }))), naam), trap: { label: n > 1 ? 'alle woorden' : 'het woord' }, nr: 0, o };
+  const streng = { d: await stuur(vraag(o, o.woorden.map((w, i) => ({ w, optioneel: voorvoegsel && i === 0 })), B), naam), trap: { label: n > 1 ? 'alle woorden' : 'het woord' }, nr: 0, o };
   if (voorvoegsel && streng.d.hits.total.value > 0) streng.melding = `“${o.woorden[0]}” hoort bij de naam maar staat er niet altijd bij: het telt mee, maar hoeft niet.`;
   if (streng.d.hits.total.value > 0 || alleenStreng) return streng;
+  // Eén woord dat alleen bij de onderzoeker of uitgever staat ("RAAP"): dan is dat kennelijk wat de vraag bedoelt.
+  if (B?.length && n === 1) {
+    const d = await stuur(vraag(o, [{ w: o.woorden[0] }]), `${naam}: ook bij onderzoeker en uitgever`);
+    if (d.hits.total.value > 0) return { d, trap: { label: 'alleen als onderzoeker, uitgever of plaats van uitgave' }, nr: 1, o };
+  }
 
   // Hoe vaak komt elk woord in deze bron voor?
   const telling = await elastic(`${naam}: hoe vaak komt elk woord voor?`, bron.pad, {
     size: 0, track_total_hits: true, ...(bron.filter ? { query: bron.filter } : {}),
-    aggs: Object.fromEntries(o.woorden.flatMap((w, i) => [[`w${i}`, { filter: qs(w) }], [`v${i}`, { filter: qs(w, true) }]])),
+    aggs: Object.fromEntries(o.woorden.flatMap((w, i) => [[`w${i}`, { filter: qs(w, false, B) }], [`v${i}`, { filter: qs(w, true, B) }]])),
   }, { tel: d => o.woorden.filter((w, i) => d.aggregations?.[`w${i}`]?.doc_count).length }).catch(() => null);
   const df = o.woorden.map((w, i) => telling?.aggregations?.[`w${i}`]?.doc_count ?? 1);
   // Een onbekend woord alleen herstellen als de variant zeldzaam is (een naam): hoogstens 5% van de bron. Een variant
@@ -142,7 +153,7 @@ export async function zoekSoepel(bron, q, { size = 6, naam = bron.naam, alleenSt
   let uit = streng;
   for (const [i, trap] of trappen.entries()) {
     const kortweg = trap.weg ? `zonder “${trap.weg}”` : 'andere spelling';
-    const d = await stuur(vraag(o, trap.delen), `${naam}: opnieuw, ${kortweg}`);
+    const d = await stuur(vraag(o, trap.delen, B), `${naam}: opnieuw, ${kortweg}`);
     uit = { d, trap, nr: i + 1, o };
     if (d.hits.total.value > 0) break;
   }

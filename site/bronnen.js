@@ -11,6 +11,10 @@ const eerste = (src, veld) => get(src, veld)[0];
 const ldv = (dataset, iri) => `https://linkeddata.cultureelerfgoed.nl/${dataset}/browser?resource=${encodeURIComponent(iri)}`;
 const kort = (s, n = 160) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+// bijzaak (per bron): velden die zeggen wie het record maakte of uitgaf (onderzoeker, uitgever, plaats van uitgave),
+// niet waar het over gaat. Een zoekwoord dat alleen daar staat, telt niet mee (zie zoek.js). Zonder die regel gaf
+// "Nieuwe Kerk Delft" bij de dierresten een kerk in Eindhoven, onderzocht door een bureau in Delft.
+
 // Klasse-IRI van CEO naar een leesbaar woord
 const KLASSE = {
   Rijksmonument: 'Rijksmonument', ArcheologischOnderzoeksgebied: 'Onderzoeksgebied', Vondstlocatie: 'Vondstlocatie',
@@ -70,6 +74,7 @@ export const BRONNEN = [
   {
     key: 'akb', geo: true, nummers: ['rijksmonumentnummer', 'zaakidentificatie', 'akbNummer', 'onderzoeksmeldingnummer', 'archisnummer'].map(k => `${ns('akb-elastic')}${k}`), naam: 'Archeologische rapporten', dienst: 'AKB', pad: 'akb/akb-elastic/services/AKB', kleur: '#d35400',
     uitleg: '46.449 rapporten met herkende begrippen (akb/akb)',
+    bijzaak: ['uitgever', 'plaatsUitgave'].map(k => `${ns('akb-elastic')}${k}`),
     kaart(src) {
       const p = ns('akb-elastic');
       return {
@@ -83,6 +88,7 @@ export const BRONNEN = [
   {
     key: 'bib', nummers: ['rijksmonumentnummer', 'catalogusnummer'].map(k => `${ns('bibliotheek-elastic')}${k}`), naam: 'Bibliotheek', dienst: 'Bibliotheek', pad: 'rce/bibliotheek-elastic/services/Bibliotheek', kleur: '#16a085',
     uitleg: '337.297 boeken en artikelen (rce/bibliotheek)', nieuw: true,
+    bijzaak: ['uitgever', 'plaatsUitgave'].map(k => `${ns('bibliotheek-elastic')}${k}`),
     kaart(src) {
       const p = ns('bibliotheek-elastic');
       return {
@@ -94,6 +100,7 @@ export const BRONNEN = [
   {
     key: 'bone', geo: true, nummers: ['waarnemingsnummer'].map(k => `${ns('boneinfo-elastic')}${k}`), naam: 'Dierresten', dienst: 'Boneinfo', pad: 'archeozoologie/boneinfo-elastic/services/Boneinfo', kleur: '#7f8c8d',
     uitleg: 'archeozoologie (BoneInfo)',
+    bijzaak: ['onderzoeker', 'onderzoeksinstantie', 'opdrachtgever', 'invoerder'].map(k => `${ns('boneinfo-elastic')}${k}`),
     kaart(src) {
       const p = ns('boneinfo-elastic');
       return {
@@ -105,6 +112,7 @@ export const BRONNEN = [
   {
     key: 'radar', geo: true, nummers: ['waarnemingsnummer'].map(k => `${ns('radar-elastic')}${k}`), naam: 'Plantenresten', dienst: 'Radar', pad: 'archeobotanie/radar-elastic/services/Radar', kleur: '#27ae60',
     uitleg: 'archeobotanie (RADAR)',
+    bijzaak: ['onderzoeksinstantie'].map(k => `${ns('radar-elastic')}${k}`),
     kaart(src) {
       const p = ns('radar-elastic');
       return {
