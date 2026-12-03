@@ -250,3 +250,29 @@ a.chip.aan { background: #39870c; color: #fff; border-color: #39870c; }
 .buurtpopup { max-width: 260px; }
 .buurtpopup .bronregel { margin: 2px 0 4px; }
 .buurtpopup .naar-object { display: block; margin-top: 4px; }
+
+/* Datacontrole: tabbladen, ingang, tegels, tabel met verschillen, lijntjes en staven */
+.controletabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--lijn); margin-bottom: 4px; }
+.controletabs a { padding: 6px 12px; border: 1px solid transparent; border-bottom: none; border-radius: 4px 4px 0 0; text-decoration: none; }
+.controletabs a:first-child { font-weight: 700; }
+.controletabs a.aan { background: var(--wit); border-color: var(--lijn); margin-bottom: -1px; color: inherit; }
+.controlekaarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.controlekaart { display: block; background: var(--wit); border: 1px solid var(--lijn); border-radius: 4px; padding: 12px 14px; color: inherit; text-decoration: none; }
+.controlekaart:hover { border-color: var(--accent); }
+.controlekaart h2 { font-size: 18px; margin: 0 0 6px; color: var(--accent); }
+.tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+.tegel { background: var(--wit); border: 1px solid var(--lijn); border-left: 4px solid var(--accent); border-radius: 4px; padding: 8px 12px; }
+.tegel.letop { border-left-color: #c77700; }
+.tegel strong { display: block; font-size: 22px; }
+.tegel span { color: var(--zacht); font-size: 13px; }
+table.aanwas td.getal { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.aanwas td.plus { color: #1b5e20; } table.aanwas td.min { color: #b71c1c; } table.aanwas td.nul { color: var(--zacht); }
+svg.lijntje { width: 120px; height: 24px; }
+svg.lijntje path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.balken { display: flex; gap: 6px; align-items: flex-end; overflow-x: auto; padding: 8px 0; }
+.balk { display: flex; flex-direction: column; align-items: center; min-width: 52px; font-size: 12px; }
+.balk .staaf { width: 26px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.balk.leeg .staaf { background: var(--lijn); }
+.balk .waarde { font-variant-numeric: tabular-nums; } .balk.leeg .waarde { color: var(--zacht); font-size: 11px; text-align: center; }
+.balk .dag { color: var(--zacht); }
+details.statusblok summary { cursor: pointer; font-weight: 600; }

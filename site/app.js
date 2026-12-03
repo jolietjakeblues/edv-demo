@@ -7,7 +7,8 @@ import { geometryFor, mapGeometryFor } from './geo.js';
 import { zoekset, puntDoorDeTijd, grens, TYPE_LABEL } from './tijd.js';
 import { tegels, viewerUrl, kaartenOp, tegelOp } from './oude-kaarten.js';
 import { call } from './api.js';
-import { toonStatus, toonKwaliteit } from './status.js';
+import { toonStatus, toonKwaliteit, toonControle } from './status.js';
+import { toonAanwas } from './aanwas.js';
 import { openDans } from './dans.js';
 import { zoekSoepel } from './zoek.js';
 import { toonDossier } from './dossier.js';
@@ -1005,8 +1006,9 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [scherm, waarde] = h.includes('=') ? [h.slice(0, h.indexOf('=')), h.slice(h.indexOf('=') + 1)] : [h, ''];
   const objectscherm = ['rm', 'vondst', 'plek'].includes(scherm);
+  const controle = ['controle', 'status', 'kwaliteit', 'aanwas'].includes(scherm);
   window.scrollTo(0, 0); // elk scherm begint bovenaan
-  document.querySelectorAll('.kop nav a').forEach(a => a.classList.toggle('actief', a.dataset.scherm === (objectscherm ? 'object' : scherm || 'zoek')));
+  document.querySelectorAll('.kop nav a').forEach(a => a.classList.toggle('actief', a.dataset.scherm === (objectscherm ? 'object' : controle ? 'controle' : scherm || 'zoek')));
   if (objectscherm) onthoudObject(`#${scherm}=${waarde}`);
   if (scherm === 'rm' && /^\d+$/.test(waarde)) return toonObject(waarde);
   if (scherm === 'vondst' && /^\d+(,\d+)?$/.test(waarde)) { const [id, wn] = waarde.split(','); return toonVondst(id, wn); }
@@ -1014,9 +1016,11 @@ function route() {
   if (scherm === 'voorbeelden') return toonVoorbeelden();
   if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
   if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
-  // Achter de demo, niet in het menu: status van de API's en datakwaliteit.
+  // Datacontrole (menu): de ingang, diensten, datakwaliteit en data-aanwas (status.js, aanwas.js).
+  if (scherm === 'controle') return toonControle($('scherm'));
   if (scherm === 'status') return toonStatus($('scherm'));
   if (scherm === 'kwaliteit') return toonKwaliteit($('scherm'));
+  if (scherm === 'aanwas') return toonAanwas($('scherm'));
   if (scherm === 'schaal') return toonSchaal();
   return toonZoek(scherm === 'zoek' && waarde ? waarde : 'tempels Elst');
 }

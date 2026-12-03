@@ -1,19 +1,22 @@
-// Twee pagina's achter de demo, niet gelinkt vanaf de hoofdpagina: #status (werken de API's?) en #kwaliteit (bekende
-// fouten in de data, live geteld). Zelfde opzet als de Databeheer Cockpit LDV: per regel een meting, een oordeel en
-// een toelichting. Elke meting loopt via call() en staat dus ook in het paneel API-verkeer.
+// Datacontrole (menu): #controle (de ingang), #status (diensten: werken de API's en de pipelines?), #kwaliteit (bekende
+// fouten in de data, de datasets en de catalogus, live geteld) en #aanwas (aanwas.js: wat komt erbij in rce/cho, uit de
+// CHO Diff Monitor). Zelfde opzet als de Databeheer Cockpit LDV (C:\AI\projects\databeheer-cockpit-ldv): per regel een
+// meting, een oordeel en een toelichting. Elke meting loopt via call() en staat dus ook in het paneel API-verkeer.
 import { call, elastic, sparql, LDV, GEO } from './api.js';
 import { BRONNEN } from './bronnen.js';
 
-function el(tag, cls, ...kids) {
+export function el(tag, cls, ...kids) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
   for (const k of kids.flat()) if (k != null && k !== false) n.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return n;
 }
-const link = (href, tekst) => { const a = el('a', null, tekst); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-const nl = n => Number(n).toLocaleString('nl-NL');
+export const link = (href, tekst) => { const a = el('a', null, tekst); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+export const nl = n => Number(n).toLocaleString('nl-NL');
 const dag = iso => (iso ? new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }) : '?');
 const TRAAG = 3000;
+// In kalenderdagen: vandaag, gisteren, 3 dagen geleden.
+const geleden = iso => { const t = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }; const n = Math.round((t(Date.now()) - t(iso)) / 864e5); return n <= 0 ? 'vandaag' : n === 1 ? 'gisteren' : `${n} dagen geleden`; };
 const OORDEEL = { ok: 'in orde', traag: 'traag', fout: 'fout', letop: 'let op', info: 'info' };
 
 // Een tabel met regels; elke regel is een async functie die {oordeel, meting, toelichting} geeft.
@@ -40,7 +43,28 @@ function tabel(titel, uitleg, regels) {
   return { sectie, klaar: Promise.all(runs) };
 }
 
-function kop(titel, tekst) {
+// De drie pagina's van de datacontrole, als tabbladen boven elke pagina.
+const CONTROLE = [
+  ['status', 'Diensten', 'Werken alle API’s, zoekdiensten, geodiensten en de pipelines die de data vullen?'],
+  ['kwaliteit', 'Datakwaliteit', 'Bekende fouten in de bronnen, de datasets in de LDV en de catalogus naast het NDE Datasetregister.'],
+  ['aanwas', 'Data-aanwas', 'Wat komt erbij in de kennisregistratie, en wat gaat eraf? Dag voor dag, uit de CHO Diff Monitor.'],
+];
+export function controleTabs(actief) {
+  return el('nav', 'controletabs', (() => { const a = el('a', actief ? null : 'aan', 'Datacontrole'); a.href = '#controle'; return a; })(), CONTROLE.map(([k, naam]) => {
+    const a = el('a', k === actief ? 'aan' : null, naam); a.href = `#${k}`; return a;
+  }));
+}
+
+// De ingang: wat er te controleren is, in gewone woorden.
+export function toonControle(scherm) {
+  const kaarten = CONTROLE.map(([k, naam, tekst]) => { const a = el('a', 'controlekaart', el('h2', null, naam), el('p', null, tekst), el('span', 'naar-object', 'Meten →')); a.href = `#${k}`; return a; });
+  scherm.replaceChildren(controleTabs(null), el('section', 'statuskop', el('h1', null, 'Datacontrole'),
+    el('p', null, 'Achter de demo: werken de diensten, klopt de data, en groeit hij zoals verwacht? Elke pagina meet live vanuit deze browser; elke meting staat rechts in het API-verkeer, met de curl-opdracht erbij.'),
+    el('p', 'bronregel', 'Naar het voorbeeld van de Databeheer Cockpit LDV (diensten, pipelines, datasets, catalogus) en de CHO Diff Monitor (dagelijkse tellingen van rce/cho).')),
+    el('div', 'controlekaarten', kaarten));
+}
+
+export function kop(titel, tekst) {
   const stand = el('span', 'bronregel', '');
   const opnieuw = el('button', 'knop', 'opnieuw meten');
   opnieuw.type = 'button';
@@ -52,17 +76,48 @@ async function getJson(bron, soort, url, tel) { return call({ bron, soort, url, 
 const tijd = async fn => { const t0 = performance.now(); const r = await fn(); return [r, Math.round(performance.now() - t0)]; };
 const snel = ms => (ms > TRAAG ? 'traag' : 'ok');
 
+// ---------------------------------------------------------------- pipelines (GitHub Actions)
+// Een selectie uit config/sources.yaml van de Databeheer Cockpit: de workflows achter de data van deze demo.
+// ritme: hoe vaak de workflow hoort te draaien (dagen); te laat = langer geleden dan ritme + 1 dag.
+const PIPELINES = [
+  ['cultureelerfgoed/cho-diff-monitor', 'daily.yml', 'CHO Diff Monitor, dagelijks', 1, 'telt rce/cho en vult rce/diff-cho (de pagina Data-aanwas)'],
+  ['cultureelerfgoed/cho-diff-monitor', 'weekly.yml', 'CHO Diff Monitor, weekoverzicht', 7, 'weekmail met de verschillen'],
+  ['cultureelerfgoed/rce-thesauri-backup', 'ldv-cho-count.yml', 'Dagelijkse triple-telling LDV CHO', 1, ''],
+  ['cultureelerfgoed/datacatalog-etl', 'push_latest_datacatalog.yml', 'Datacatalogus, dagelijkse ETL', 1, 'rce/datacatalog, de bron voor het NDE Datasetregister'],
+  ['cultureelerfgoed/muurschilderingendatabase-etl', 'muurschilderingendatabase-etl.yml', 'Muurschilderingen, wekelijkse ETL', 7, 'rce/Muurschilderingen'],
+  ['cultureelerfgoed/thesauri-poolparty-ldv', 'deploy.yml', 'Thesauri van PoolParty naar de LDV', 1, 'CHT, ABR en andere thesauri'],
+  ['cultureelerfgoed/workflow-rijksmonumenten-sdo-termennetwerk', 'schemaorg-pipeline.yml', 'Rijksmonumenten in schema.org', 1, 'rce/Rijksmonumenten-sdo, voor het Termennetwerk'],
+];
+const pipelineRegel = ([repo, wf, naam, ritme, wat]) => [naam, el('span', null, link(`https://github.com/${repo}/actions/workflows/${wf}`, `${repo.split('/')[1]} · ${wf}`), wat ? ` · ${wat}` : ''), async () => {
+  let r;
+  try { r = await getJson(`Pipeline: ${naam}`, 'GitHub', `https://api.github.com/repos/${repo}/actions/workflows/${wf}/runs?per_page=1`, x => x.total_count); }
+  catch (e) { return { oordeel: 'info', meting: 'onbekend', toelichting: `kon GitHub niet vragen (${e.message}); zegt niets over de pipeline zelf` }; }
+  const run = r.workflow_runs?.[0];
+  if (!run) return { oordeel: 'letop', meting: 'nog nooit gedraaid' };
+  const dagen = (Date.now() - new Date(run.created_at)) / 864e5;
+  const telaat = dagen > ritme + 1;
+  const mis = run.status === 'completed' && run.conclusion !== 'success';
+  return {
+    oordeel: mis ? 'fout' : telaat ? 'letop' : 'ok',
+    meting: `${run.status === 'completed' ? (run.conclusion === 'success' ? 'gelukt' : run.conclusion) : run.status}, ${dag(run.created_at)}`,
+    toelichting: [`${geleden(run.created_at)}; hoort elke ${ritme === 1 ? 'dag' : `${ritme} dagen`} te draaien${telaat ? ' — te lang geleden: staat de workflow nog aan?' : ''}. `, link(run.html_url, 'de run')],
+  };
+}];
+
 // ---------------------------------------------------------------- API-status
+// [dataset, naam, maximale ouderdom in dagen (alleen waar een pipeline een ritme belooft, zoals in de cockpit)]
 const DATASETS = [
-  ['rce/cho', 'Kennisregistratie (CHO)'], ['rce/afbeeldingen', 'Beeldbank'], ['rce/bibliotheek', 'Bibliotheek'],
+  ['rce/cho', 'Kennisregistratie (CHO)', 3], ['rce/afbeeldingen', 'Beeldbank'], ['rce/bibliotheek', 'Bibliotheek'],
   ['akb/akb', 'Archeologische rapporten (AKB)'], ['rce/gemeentegeschiedenis', 'Gemeentegeschiedenis'],
   ['rce/monumenten-in-nederland', 'Monumenten in Nederland'], ['rce/bibliotheek-elastic', 'Zoekprojectie bibliotheek'],
-  ['akb/akb-elastic', 'Zoekprojectie AKB'], ['rce/Muurschilderingen', 'Muurschilderingen'],
+  ['akb/akb-elastic', 'Zoekprojectie AKB'], ['rce/afbeeldingen-elastic', 'Zoekprojectie beeldbank'],
+  ['rce/Muurschilderingen', 'Muurschilderingen', 8], ['rce/datacatalog', 'Datacatalogus', 3],
+  ['rce/Rijksmonumenten-sdo', 'Rijksmonumenten in schema.org', 3], ['rce/diff-cho', 'CHO Diff Monitor (dagtellingen)', 2],
 ];
 
 export async function toonStatus(scherm) {
-  const k = kop('Status van de API’s', 'Elke dienst die de demo gebruikt, nu gemeten vanuit deze browser. Traag = meer dan 3 seconden.');
-  scherm.replaceChildren(k.node);
+  const k = kop('Diensten: werkt alles?', 'Elke dienst die de demo gebruikt, nu gemeten vanuit deze browser, en de pipelines die de data in de LDV vullen. Traag = meer dan 3 seconden.');
+  scherm.replaceChildren(controleTabs('status'), k.node);
 
   // Alleen de bronnen met een Elastic-service (de muurschilderingen gaan via SPARQL, zie hieronder).
   const elasticRegels = BRONNEN.filter(b => b.pad).map(b => b.pad.startsWith('/') ? [`${b.naam} (${b.dienst})`, `Elastic via de proxy ${b.pad} van deze server (interne dataset)`, async () => {
@@ -130,21 +185,11 @@ export async function toonStatus(scherm) {
       return { oordeel: snel(ms), meting: `${nl(ms)} ms`, toelichting: 'was op 21 oktober een tijd offline' };
     }],
   ];
-  const datasetRegels = DATASETS.map(([ds, naam]) => [naam, ds, async () => {
-    const r = await getJson(`Dataset ${ds}`, 'Index', `${LDV}/${ds}`, x => x.statements);
-    const dagen = r.lastGraphsUpdateTime ? Math.round((Date.now() - new Date(r.lastGraphsUpdateTime)) / 864e5) : null;
-    return {
-      oordeel: r.hasDataQualityIssues ? 'letop' : 'ok',
-      meting: `${nl(r.statements ?? 0)} triples, ${nl(r.graphCount ?? 0)} graphs`,
-      toelichting: `bijgewerkt ${dag(r.lastGraphsUpdateTime)}${dagen != null ? ` (${dagen} dagen geleden)` : ''}${r.hasDataQualityIssues ? '; TriplyDB meldt problemen met de datakwaliteit' : ''}`,
-    };
-  }]);
-
   const delen = [
     tabel('Elastic-services', 'De zoekdiensten: draait de service, loopt hij achter op zijn dataset, en hoe snel is een telling.', elasticRegels),
     tabel('SPARQL-ingangen', 'Een ASK-vraag op elke ingang die de demo gebruikt.', sparqlRegels),
     tabel('Geodiensten en kaarten', 'Een kleine echte aanroep per dienst, bij de kerk van Elst.', geoRegels),
-    tabel('Datasets in de LDV', 'Omvang, laatste update en TriplyDB’s eigen vlag voor datakwaliteit (zoals in de Databeheer Cockpit).', datasetRegels),
+    tabel('Pipelines die de LDV vullen', 'GitHub Actions, zoals in de Databeheer Cockpit: is de laatste run gelukt, en niet te lang geleden voor zijn ritme? Zonder token mag GitHub 60 vragen per uur; daarboven staat er “onbekend”.', PIPELINES.map(pipelineRegel)),
   ];
   scherm.append(...delen.map(x => x.sectie));
   const t0 = performance.now();
@@ -158,8 +203,36 @@ const DOC_ADLIB = 'https://claude.ai/artifact/HREfn2871ESA6aWsGYbG7n';
 const GG = 'https://linkeddata.cultureelerfgoed.nl/erfgeo/gemeentegeschiedenis/graphs/gemeentegeschiedenis';
 
 export async function toonKwaliteit(scherm) {
-  const k = kop('Datakwaliteit', 'Bekende fouten in de bronnen, live geteld. Elke fout hoort hersteld te worden in de bron of de ETL, niet alleen voor de demo. Waar een meting niet live kan, staat de datum van de laatste meting erbij.');
-  scherm.replaceChildren(k.node);
+  const k = kop('Datakwaliteit', 'De datasets in de LDV en de catalogus, en bekende fouten in de bronnen, live geteld. Elke fout hoort hersteld te worden in de bron of de ETL, niet alleen voor de demo. Waar een meting niet live kan, staat de datum van de laatste meting erbij.');
+  scherm.replaceChildren(controleTabs('kwaliteit'), k.node);
+
+  // Zoals de Databeheer Cockpit: per dataset omvang, laatste update (te oud?) en TriplyDB's eigen vlag voor datakwaliteit.
+  const datasets = DATASETS.map(([ds, naam, maxDagen]) => [naam, ds, async () => {
+    const r = await getJson(`Dataset ${ds}`, 'Index', `${LDV}/${ds}`, x => x.statements);
+    const bijgewerkt = r.lastGraphsUpdateTime ?? r.updatedAt;
+    const dagen = bijgewerkt ? (Date.now() - new Date(bijgewerkt)) / 864e5 : null;
+    const oud = maxDagen && dagen != null && dagen > maxDagen;
+    return {
+      oordeel: r.hasDataQualityIssues ? 'fout' : oud ? 'letop' : 'ok',
+      meting: `${nl(r.statements ?? 0)} triples, ${nl(r.graphCount ?? 0)} graphs`,
+      toelichting: `bijgewerkt ${dag(bijgewerkt)}${dagen != null ? ` (${geleden(bijgewerkt)})` : ''}${oud ? ` — ouder dan ${maxDagen} dagen: ververst de pipeline nog?` : ''}${r.hasDataQualityIssues ? '; TriplyDB meldt problemen met de datakwaliteit' : ''}`,
+    };
+  }]);
+  // De eigen datacatalogus naast het NDE Datasetregister: ziet het register alle RCE-datasets (de afgelopen twee dagen)?
+  const catalogus = [['Datacatalogus RCE naast het NDE Datasetregister', 'rce/datacatalog en datasetregister.netwerkdigitaalerfgoed.nl', async () => {
+    const sinds = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    const [nde, rce] = await Promise.all([
+      sparql('Kwaliteit: RCE-datasets in het NDE Datasetregister', 'https://datasetregister.netwerkdigitaalerfgoed.nl/sparql', `PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX schema: <https://schema.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT (COUNT(DISTINCT ?dataset) AS ?n) WHERE { ?dataset dct:publisher <https://www.cultureelerfgoed.nl> ; schema:dateRead ?d . FILTER(?d > "${sinds}T00:00:00+00:00"^^xsd:dateTime) }`),
+      sparql('Kwaliteit: datasets in de eigen catalogus', `${LDV}/rce/datacatalog/services/datacatalog/sparql`, `PREFIX schema: <https://schema.org/>
+SELECT (COUNT(DISTINCT ?dataset) AS ?n) WHERE { ?dataset schema:publisher <https://www.cultureelerfgoed.nl> }`),
+    ]);
+    const a = Number(nde[0]?.n ?? 0), b = Number(rce[0]?.n ?? 0);
+    return { oordeel: a === b ? 'ok' : 'letop', meting: `${nl(a)} van ${nl(b)}`,
+      toelichting: a === b ? 'het register heeft alle datasets uit de catalogus de afgelopen twee dagen gelezen' : 'niet alle datasets uit de catalogus zijn de afgelopen twee dagen door het NDE Datasetregister gelezen' };
+  }]];
   const sdo = 'PREFIX sdo: <https://schema.org/>\n';
 
   const beeldbank = [
@@ -169,7 +242,7 @@ export async function toonKwaliteit(scherm) {
   GRAPH ?g { ?w sdo:contentLocation ?p . ?p sdo:containedInPlace ?prov } } GROUP BY ?p HAVING (COUNT(DISTINCT ?prov) > 1) }`);
       const n = Number(r[0]?.n ?? 0);
       return { oordeel: n ? 'letop' : 'ok', meting: `${nl(n)} plaatsen`,
-        toelichting: ['Verwacht 0 na de volgende beeldbankoogst: de ETL haalt de gemeentecode nu uit het inventarisnummer (1 december). Oorzaak bij de bron: verkeerde code in het plaatsveld van 5 verzamelplans. ', link(DOC_BEELDBANK, 'foutenoverzicht beeldbank, punt 9')] };
+        toelichting: [n ? 'Verwacht 0 na de volgende beeldbankoogst: de ETL haalt de gemeentecode uit het inventarisnummer (sinds 1 december). Oorzaak bij de bron: verkeerde code in het plaatsveld van 5 verzamelplans. ' : 'Opgelost met de oogst van 1 december: de ETL haalt de gemeentecode nu uit het inventarisnummer. In de bron staat de verkeerde code nog in het plaatsveld van 5 verzamelplans. ', link(DOC_BEELDBANK, 'foutenoverzicht beeldbank, punt 9')] };
     }],
     ['Monumentnummers die niet bestaan of complexnummers zijn', 'beeldbank naast rce/cho', async () => ({
       oordeel: 'info', meting: '41 nummers, 371 objecten',
@@ -243,6 +316,8 @@ SELECT ?gem (COUNT(?a) AS ?n) WHERE { GRAPH <${GG}> {
   ];
 
   const delen = [
+    tabel('Datasets in de LDV', 'Omvang, laatste update en TriplyDB’s eigen vlag voor datakwaliteit, zoals in de Databeheer Cockpit. Te oud = langer niet bijgewerkt dan de pipeline belooft.', datasets),
+    tabel('Catalogus', 'Vindbaarheid: staan de datasets van de RCE in het landelijke register?', catalogus),
     tabel('Beeldbank', 'rce/afbeeldingen, bron: Memorix (OAI), ETL C:\\AI\\beeldbank', beeldbank),
     tabel('Bibliotheek', 'rce/bibliotheek, bron: Adlib, ETL C:\\AI\\projects\\bibliotheek', bibliotheek),
     tabel('Archeologische rapporten', 'akb/akb en de zoekprojectie', akb),

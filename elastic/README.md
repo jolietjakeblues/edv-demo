@@ -41,7 +41,7 @@ Live gecontroleerd: 46.449 documenten; "tempels AND Elst" 14 treffers, met het k
 3. Bibliotheek. *Gedaan 1 december.* Afbeeldingen: na de volgende beeldbankoogst (met de ETL-fix van de gemeentecode, gecommit op 1 december).
 4. Vóór 10 december klaar; daarna niets meer wijzigen.
 
-Of alles nog draait en in de pas loopt met de bron: de pagina `#status` (services, `outOfSync`) en `#kwaliteit` (Elastic naast bron) van de demopagina in `C:\AI\demo\site`.
+Of alles nog draait en in de pas loopt met de bron: in de demo (`C:\AI\demo\site`) onder **Datacontrole** de pagina's Diensten (`#status`: services, `outOfSync`) en Datakwaliteit (`#kwaliteit`: Elastic naast bron, de datasets en de catalogus).
 
 ## AKB
 

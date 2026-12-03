@@ -14,7 +14,8 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
-| Schaal | `#schaal` | live tellingen: totalen van de zes Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
+| Schaal | `#schaal` | live tellingen: totalen van de Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
+| Datacontrole | `#controle`, `#status`, `#kwaliteit`, `#aanwas` | diensten en pipelines, datasets en bekende fouten, en de dagelijkse aanwas van `rce/cho` (zie "Datacontrole") |
 
 Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 2000) als WMS over de kaart.
 
@@ -28,7 +29,7 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 2. **Kies een treffer**: elke treffer met een monumentnummer of een ligging heeft een knop **Bekijk overzicht**. In de kolom Kennisregistratie staan rijksmonumenten bovenaan (`voorkeur` in `bronnen.js`).
 3. **Overzicht**: één pagina per monument of plek, met de kaart, het register, de beeldbank, de Rijkscollectie, rapporten/boeken/passages (het dossier, ingebed, met "via welke sleutel"), gemeente door de tijd, beschermd gebied, in de buurt en de kaartlagen.
 
-- Menu: Zoeken, Voorbeelden, Hulp, en rechts **Object** (het laatst geopende overzicht; eerst de kerk van Elst). Schaal, status en datakwaliteit staan onderaan de hulppagina.
+- Menu: Zoeken, Voorbeelden, Hulp, **Datacontrole** (diensten, datakwaliteit en data-aanwas, zie hieronder), en rechts **Object** (het laatst geopende overzicht; eerst de kerk van Elst). De schaal staat onderaan de hulppagina.
 - Het losse dossier (`#dossier=<naam>`) blijft voor plekken die geen rijksmonument zijn (De Groote Scheere); is de beste treffer een rijksmonument, dan gaat de pagina door naar het overzicht van dat monument.
 - **Rijkscollectie op het overzicht**: een eigen blok, gezocht op naam (de Rijkscollectie hangt niet aan een monument). De zoekvraag komt uit `voorbeelden.json` (veld `rk`), anders de naam en plaats van het monument, anders de laatste zoekvraag; ze staat in een invulveld en is aan te passen. Nieuwe Kerk Delft: 13 werken.
 - **Kaart: één laag tegelijk.** De landschapsschuif en een oude kaart sluiten elkaar uit (twee kaarten over elkaar leest niemand). De zeekaarten van de GeoServer verschijnen alleen in hun eigen gebied; een egaal proefbeeld telt niet als kaart.
@@ -205,10 +206,10 @@ Online draait de demo als Cloudflare Worker op `ldv-demo.<subdomein>.workers.dev
 - **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging; `/logout` meldt af. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
 - **Dezelfde proxyroutes als `server.mjs`**: `/api/rk` (Rijkscollectie, token als secret), `/api/dans/files`, `/api/dans/pdf/<id>`.
 - **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
-- **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
+- **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
 - **Secrets**: `AUTH_USER`, `AUTH_PASS`, `TRIPLY_TOKEN`. Zonder secrets geeft de Worker 503 op alles (dicht, niet open).
 
-Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, `#status` 26 × in orde, geen CSP-fouten): de startconfiguratie `ldv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
+Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, geen CSP-fouten; op 3 december de datacontrole: `#status` 28 × in orde, inclusief de GitHub-API, catalogus 6 van 6 via het NDE Datasetregister, `#aanwas`, geen CSP-fouten): de startconfiguratie `ldv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
 
 Deployen (zelf doen; vraagt een Cloudflare-login):
 
@@ -223,21 +224,65 @@ npx wrangler deploy
 
 `wrangler secret put` vraagt de waarde zelf; het token komt zo niet in een bestand of in de geschiedenis van de shell. Een nieuw wachtwoord (`secret put AUTH_PASS`) maakt alle sessies ongeldig.
 
-## Achter de demo: status en datakwaliteit (`status.js`)
+## Datacontrole: diensten, datakwaliteit en data-aanwas (`status.js`, `aanwas.js`, 3 december)
 
-Twee pagina's die niet in het menu staan, naar het voorbeeld van de Databeheer Cockpit LDV (`C:\AI\projects\databeheer-cockpit-ldv`). Elke meting loopt via `call()` en staat dus ook in het paneel API-verkeer; "opnieuw meten" doet alles opnieuw.
+Sinds 3 december een eigen onderdeel in het menu, met drie pagina's als tabbladen. Het neemt de aanpak over van twee
+eigen projecten:
 
-- **`#status`**, de API's (24 metingen, ongeveer 2 s):
-  - de zes Elastic-services: draait de service (TriplyDB-services-API), loopt hij achter op zijn dataset (`outOfSync`), wanneer geladen, aantal documenten en duur van een telling;
-  - zes SPARQL-ingangen met een ASK-vraag, waaronder de Virtuoso-service van de gemeentegeschiedenis;
-  - geodiensten en kaarten bij de kerk van Elst: WFS (minuutplan), WMS (kaartbeeld, beoordeeld op type, niet op grootte), OGC API van PDOK, één Allmaps-tegel, één thumbnail van images.memorix.nl (als `<img>`, zonder query-parameter: met `?t=` weigert memorix het beeld);
-  - acht datasets in de LDV: triples, graphs, laatste update en de vlag `hasDataQualityIssues` van TriplyDB.
-  - Traag = meer dan 3 s.
-- **`#kwaliteit`**, bekende fouten in de bronnen, live geteld waar dat kan (stand 1 december):
+- de **Databeheer Cockpit LDV** (`C:\AI\projects\databeheer-cockpit-ldv`, github.com/jolietjakeblues/databeheer-cockpit-ldv):
+  diensten, pipelines, datasets en de catalogus naast het NDE Datasetregister, elk met een oordeel;
+- de **CHO Diff Monitor** (`C:\AI\cho-diff-monitor`, github.com/cultureelerfgoed/cho-diff-monitor): elke ochtend de
+  tellingen per klasse en per eigenschap van `rce/cho`, als daggraph in `rce/diff-cho`.
 
-| Bron | Meting | Stand 1 december | Verwacht |
+Alles meet live vanuit de browser, zonder token. Elke meting loopt via `call()` en staat dus in het paneel API-verkeer,
+met de curl-opdracht; "opnieuw meten" doet alles opnieuw. Oordeel per regel: in orde, traag (meer dan 3 s), let op, fout,
+info. Een meting die niet lukt door de controle zelf (bijvoorbeeld de limiet van GitHub) is "info: onbekend", geen fout:
+dat zegt niets over de dienst (zelfde regel als de cockpit).
+
+- **`#controle`**: de ingang, met de drie pagina's in gewone woorden.
+- **`#status`, Diensten** (28 metingen, minder dan 1 s):
+  - de acht Elastic-services: draait de service (TriplyDB-services-API), loopt hij achter op zijn dataset
+    (`outOfSync`), wanneer geladen, aantal documenten en duur van een telling (de Rijkscollectie via de proxy);
+  - zeven SPARQL-ingangen met een ASK-vraag, waaronder de Virtuoso-service van de gemeentegeschiedenis;
+  - geodiensten en kaarten bij de kerk van Elst: WFS (minuutplan), WMS (kaartbeeld, beoordeeld op type, niet op
+    grootte), OGC API van PDOK, één Allmaps-tegel, DANS via de proxy, één thumbnail van images.memorix.nl;
+  - **pipelines** (uit `config/sources.yaml` van de cockpit, de zeven achter de data van de demo): CHO Diff Monitor
+    dagelijks en wekelijks, de dagelijkse triple-telling van CHO, de datacatalogus, de muurschilderingen, de thesauri
+    van PoolParty naar de LDV, Rijksmonumenten in schema.org. Per workflow de laatste run (GitHub-API,
+    `actions/workflows/<wf>/runs?per_page=1`): mislukt = fout, langer geleden dan het ritme plus één dag = let op.
+    Zonder token mag GitHub 60 vragen per uur per adres; dat is ruim acht keer meten.
+- **`#kwaliteit`, Datakwaliteit**:
+  - **datasets in de LDV** (13, van `rce/cho` tot `rce/diff-cho`): triples, graphs, laatste update en de vlag
+    `hasDataQualityIssues` van TriplyDB (die is een fout). Waar een pipeline een ritme belooft, ook "te oud" (zoals
+    `max_age_days` in de cockpit): `rce/cho`, de datacatalogus en Rijksmonumenten-sdo 3 dagen, de muurschilderingen 8,
+    `rce/diff-cho` 2;
+  - **catalogus**: hoeveel datasets uit de eigen catalogus (`rce/datacatalog`, Virtuoso) heeft het NDE
+    Datasetregister de afgelopen twee dagen gelezen (`schema:dateRead`)? Dezelfde twee vragen als de cockpit. Stand
+    3 december: 6 van 6;
+  - bekende fouten in de bronnen, live geteld waar dat kan (tabel hieronder).
+- **`#aanwas`, Data-aanwas** (`aanwas.js`): één SPARQL-vraag op `rce/diff-cho` haalt alle dagtellingen op
+  (`?i ceo:aantalInstanties ?c` per graph `…/graph/JJJJ-MM-DD`, in pagina's van 10.000; nu 1.219 regels, 0,1 s).
+  Daaruit:
+  - tegels: aantal meetdagen, dagen zonder meting, hoeveel van de 153 tellingen veranderden sinds de vorige meting en
+    hoeveel daalden;
+  - de erfgoedobjecten in gewone woorden (rijksmonumenten, complexen, gezichten, werelderfgoed, archeologische
+    terreinen, onderzoeksgebieden, vondstlocaties, vondsten, grondsporen, zaken, kennisregistraties, omschrijvingen,
+    geometrieën): nu, sinds de vorige meting, sinds 7 dagen, sinds de eerste meting, en een lijntje;
+  - de tien grootste veranderingen over alle tellingen;
+  - per dag hoeveel tellingen veranderden (een dag zonder meting heeft geen staaf);
+  - alle tellingen, ingeklapt; links naar het dashboard van de monitor en naar `rce/diff-cho`.
+  De monitor vergelijkt tellingen, geen losse triples. De reeks begint op 23 november 2026.
+
+Stand 3 december (meting van 2 december): 8 meetdagen, geen meting op 28 november en 1 december; rijksmonumenten 67.496
+(onveranderd sinds 23 november), onderzoeksgebieden +153, vondsten +203, zaken +239. De grootste sprong:
+`ceo:heeftVertrouwelijkAanduiding` van 253.162 naar 491.488 (+238.326) zonder dat het aantal objecten meegroeit; dat
+wijst op een wijziging in de verwerking, na te vragen bij de bron.
+
+Bekende fouten (`#kwaliteit`):
+
+| Bron | Meting | Stand 3 december | Verwacht |
 |---|---|---|---|
-| Beeldbank | plaatsen van kaarten met meer dan één provincie | 4 | 0 na de volgende oogst (ETL-fix gemeentecode) |
+| Beeldbank | plaatsen van kaarten met meer dan één provincie | 0 (was 4 op 1 december) | opgelost met de oogst van 1 december (ETL-fix gemeentecode); de bron heeft de fout nog |
 | Beeldbank | monumentnummers die niet bestaan of complexnummers zijn | 41 nummers, 371 objecten (20 november, niet live) | melden |
 | Bibliotheek | koppelingen naar het ABR-begrip dat niet bestaat | 435 | melden bij Adlib |
 | Bibliotheek | onderwerpen zonder label | 17 (cht 12, bw 3, abr 1, aot 1) | |
@@ -245,7 +290,7 @@ Twee pagina's die niet in het menu staan, naar het voorbeeld van de Databeheer C
 | AKB | bestanden met een kapotte link | 22.193 van 22.193 (503) | PDF's via DANS |
 | Gemeentegeschiedenis | nieuwe gemeenten met een eigen grens | 1 van 5 | 5 van 5 na laden van de omzetting van 1 december |
 | Geodiensten | waterlopen per jaar geven alle jaren | 12 jaren in de laag van 2000 | 1; melden |
-| PDOK | versiedatum van de beschermde gebieden (steekproef 1.000) | 2019-07 tot 2026-11 | info |
+| PDOK | versiedatum van de beschermde gebieden (steekproef 1.000) | 2019-07 tot 2026-12 | info |
 
 ## De vijftien voorbeelden (`#voorbeelden`, `voorbeelden.json`)
 
@@ -300,13 +345,18 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | Bestand | Wat |
 |---|---|
 | `index.html`, `style.css` | pagina en opmaak; Leaflet 1.9.4 van unpkg (met SRI), kaart van PDOK |
-| `app.js` | de drie schermen en het paneel API-verkeer |
+| `app.js` | de schermen, de routering en het paneel API-verkeer |
 | `api.js` | elke aanroep: duur, status, treffers, time-out, curl |
 | `bronnen.js` | de Elastic-services en hoe een treffer eruitziet |
 | `kaartlagen.js` | WFS/WMS op een punt, punt-in-vlak, de gekozen lagen en de reeks met alle lagen |
 | `tijd.js` | gemeente door de tijd: zoekset, punt door de tijd, grens tekenen |
-| `status.js` | de pagina's `#status` en `#kwaliteit` |
+| `status.js` | datacontrole: de ingang `#controle`, de tabbladen, `#status` (diensten en pipelines) en `#kwaliteit` (datasets, catalogus, bekende fouten) |
+| `aanwas.js` | datacontrole: `#aanwas`, de dagtellingen van `rce/cho` uit de CHO Diff Monitor (`rce/diff-cho`) |
 | `dans.js` | een DANS-rapport openen op de pagina met het zoekwoord |
+| `zoek.js` | zoeken in trappen per bron, en de nummerketen (nummer, in de buurt, naam) |
+| `dossier.js` | het dossier: alles over één plek of object, met de sleutel waarlangs het gevonden is |
+| `gebied.js` | gezichten en werelderfgoed: herkennen, het vlak, de monumenten en functies erin, per bron wat erin ligt |
+| `muur.js` | de muurschilderingen via SPARQL (`rce/Muurschilderingen`) |
 | `worker/worker.js`, `wrangler.jsonc`, `.assetsignore` | de Cloudflare Worker voor online (inlog en proxyroutes) |
 | `voorbeelden.json` | de vijftien voorbeelden |
 | `oude-kaarten.js`, `oude-kaarten.json` | Allmaps: index van gegeorefereerde kaarten en de hulpfuncties (overgenomen uit `elastic-ceo`) |
