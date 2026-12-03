@@ -51,3 +51,6 @@ geodiensten/gfi_*.json
 Thumbs.db
 desktop.ini
 .DS_Store
+
+!.dev.vars.example
+!.env.example
