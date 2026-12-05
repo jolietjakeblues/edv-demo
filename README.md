@@ -1,12 +1,14 @@
-# LDV-demo: één vraag, alle bronnen
+# EDV-demo: één vraag, alle bronnen
 
-Een demo van de **Linked Data Voorziening (LDV)** van de Rijksdienst voor het Cultureel Erfgoed (RCE), gemaakt voor de
-stuurgroep van 17 december 2026. Eén zoekvraag gaat tegelijk naar negen erfgoedbronnen. Daarna toont één pagina alles
-wat de bronnen over een monument of plek weten.
+Een demo voor de **Erfgoed Data Voorziening (EDV)** van de Rijksdienst voor het Cultureel Erfgoed (RCE), gemaakt voor de
+stuurgroep van 17 december 2026. Hij laat zien hoe de voorkant van de EDV zou kunnen werken, op de data die nu in de
+Linked Data Voorziening (LDV) staat. Eén zoekvraag gaat tegelijk naar negen erfgoedbronnen. Daarna toont één pagina
+alles wat de bronnen over een monument of plek weten.
 
 De pagina slaat zelf niets op en kopieert geen data. Elk antwoord komt op dat moment uit de bron, via de API's van de
 LDV (Elasticsearch en SPARQL) en de geodiensten van de RCE. Rechts op het scherm staat elke vraag die de pagina stelt:
 de bron, hoe snel het antwoord kwam en hoeveel het opleverde. Er staat ook dezelfde vraag als `curl`-opdracht bij.
+Zo laat de demo ook een stuk van de achterkant zien: alle aanroepen, de curl-opdrachten en de datakwaliteit.
 
 De online versie is intern en staat achter een inlog: hij gebruikt ook een interne dataset (de Rijkscollectie).
 
@@ -25,10 +27,33 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 - **Gebieden**: welke monumenten liggen in een beschermd stads- of dorpsgezicht of in werelderfgoed, uitgesplitst naar
   functie (kerk, molen, woonhuis), met per bron wat er in dat gebied ligt.
 - **Rapporten lezen**: een archeologisch rapport opent bij DANS op de pagina waar het zoekwoord het vaakst staat.
+- **Van CEO naar één document**: per rijksmonument de knopen in de kennisregistratie (`rce/cho`) naast het ene document
+  in de zoekprojectie, met per veld het pad in CEO. Dat laat zien waarom de zoekdienst niet rechtstreeks op `rce/cho`
+  staat.
 - **Datacontrole**: drie pagina's die live meten.
   - Werken de diensten en de pipelines?
   - Klopt de data? Dit zijn de datasets, de catalogus naast het NDE Datasetregister en de bekende fouten in de bronnen.
   - Wat komt er dag voor dag bij in de kennisregistratie?
+
+## De data zonder de pagina (sinds 5 december)
+
+- **Downloaden**: een zoekresultaat, de monumenten in een gebied en het overzicht van een monument als CSV of GeoJSON;
+  elke kaartlaag als CSV, Shapefile of GeoJSON; elke vraag uit het paneel API-verkeer als CSV.
+- **Een OGC-API**: de kennisregistratie als kaartlaag voor QGIS en ArcGIS (OGC API Features), op het adres `/ogc`,
+  openbaar en zonder inlog. Zes lagen: rijksmonumenten, gezichten, werelderfgoed, archeologische terreinen,
+  onderzoeksgebieden en vondstlocaties. Elk object heeft zijn URI in de linked data bij zich.
+- **Eén API voor "wat speelt er op deze plek?"**: het overzicht van een rijksmonument, een naam of een punt als één
+  JSON-antwoord, op het adres `/api/plek` (`?rm=14948`, `?q=Huis de Groote Scheere`, `?lat=51.92&lon=5.85`), openbaar
+  en zonder inlog. Dezelfde logica als het overzicht op de pagina; in het antwoord staan ook de stappen en elke
+  aanroep van een bron. De interne Rijkscollectie doet niet mee.
+- In de demo: het scherm **API** (`#api`). Uitleg en metingen: [site/README.md](site/README.md).
+
+## Wat de demo nog niet kan
+
+- **GeoPackage**: de kaartdienst van de RCE levert het formaat niet en het is in een browser niet te maken. QGIS en
+  ArcGIS openen GeoJSON en Shapefile en slaan een laag daarna op als GeoPackage.
+- **Online getest**: de OGC-API en `/api/plek` zijn lokaal en in `wrangler dev` getest, niet op het adres van de
+  Worker en niet in QGIS zelf.
 
 ## In deze repository
 
@@ -81,7 +106,8 @@ De archeologische rapporten komen van DANS.
 ## Verwante projecten
 
 - [elastic-ceo](https://github.com/jolietjakeblues/elastic-ceo): de doorzoeker op `rce/cho`, gemodelleerd naar de
-  Cultureel Erfgoed Ontologie (CEO). Het zoeken op gebied en de oude kaarten komen hieruit.
+  Cultureel Erfgoed Ontologie (CEO). Het zoeken op gebied en de oude kaarten komen hieruit, en het blok "Van CEO naar
+  één document" volgt de uitleg in `docs/achtergrond.md` en `docs/voorbeeld-rm14948.md`.
 - [databeheer-cockpit-ldv](https://github.com/jolietjakeblues/databeheer-cockpit-ldv): het dashboard voor het
   databeheer van de LDV. De pagina's Diensten en Datakwaliteit volgen deze opzet.
 - [cho-diff-monitor](https://github.com/cultureelerfgoed/cho-diff-monitor): de dagelijkse tellingen van `rce/cho`.

@@ -1,4 +1,4 @@
-# RCE-geodiensten voor de LDV-demo
+# RCE-geodiensten voor de EDV-demo
 
 Inventaris van alle kaartlagen op `https://services.rce.geovoorziening.nl` (GeoServer van de RCE), gemaakt op 23 november 2026.
 De volledige lijst staat in [inventaris.csv](inventaris.csv) (puntkomma-gescheiden, UTF-8): per laag de groep, de workspace, de titel,

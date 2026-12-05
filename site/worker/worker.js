@@ -1,4 +1,4 @@
-// Cloudflare Worker voor de LDV-demo (intern: voor de architecten en de projectmanager).
+// Cloudflare Worker voor de EDV-demo (intern: voor de architecten en de projectmanager).
 // Zelfde opzet als C:\AI\elastic-rijkscollectie\src\worker.js:
 // 1. Eigen inlogpagina (/login) met een ondertekend sessiecookie, vóór alles behalve style.css (nodig voor die pagina).
 //    Geen HTTP Basic Auth: de inlogpop-up van de browser wordt op zakelijke laptops soms stilletjes onderdrukt.
@@ -8,12 +8,25 @@
 //      GET  /api/dans/pdf/<id>              DANS: het bestand inline, met Range (DANS levert het als download)
 //      HEAD /api/dans/pdf/<id>              DANS: type en grootte
 //    Het token komt nooit in de browser. Er wordt niets opgeslagen of gecachet.
+//    Daarnaast, openbaar en zonder inlog (voor QGIS en ArcGIS):
+//      GET  /ogc/...                        OGC API Features op de zoekprojectie rce/erfgoed (../ogc.js)
+//      GET  /api/plek?rm=… | q=… | lat=&lon= het overzicht van een monument, naam of punt als JSON (../plek-api.js);
+//                                           alleen openbare bronnen, de Rijkscollectie doet niet mee
 // 3. De statische bestanden van de demo via de ASSETS-binding (C:\AI\demo\site, zonder wat in .assetsignore staat).
 // Alle andere aanroepen (Elastic, SPARQL, geodiensten, PDOK, Allmaps) doet de browser zelf; die staan CORS toe.
 //
 // Secrets (niet in een bestand): AUTH_USER, AUTH_PASS, TRIPLY_TOKEN. Zonder secrets blijft alles dicht (503).
 // Sessie: cookie "<verloopt-ms>.<HMAC-SHA256>", ondertekend met een sleutel afgeleid van AUTH_USER en AUTH_PASS;
 // een nieuw wachtwoord maakt alle sessies ongeldig. Foute inlog: 1 s vertraging.
+
+import { AsyncLocalStorage } from 'node:async_hooks'; // vraagt de vlag nodejs_als in wrangler.jsonc
+import { ogc } from '../ogc.js';
+import { zetLogbron } from '../api.js';
+import { plekApi } from '../plek-api.js';
+
+// Elke aanroep van /api/plek heeft een eigen logboek van de bronaanroepen (zie zetLogbron in api.js).
+const logboek = new AsyncLocalStorage();
+zetLogbron(() => logboek.getStore());
 
 const RK_URL = 'https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/rijkscollectie-rce/services/rijkscollectie-rce-elastic/_search';
 const DANS = 'https://archaeology.datastations.nl';
@@ -49,6 +62,10 @@ const redirect = (location, extra = {}) => new Response(null, { status: 303, hea
 function withHeaders(response, pathname) {
   const r = new Response(response.body, response);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v);
+  // De OGC-API is openbaar: het antwoord mag kort bewaard worden (een GIS vraagt dezelfde pagina vaak twee keer).
+  if (isOgc(pathname)) { r.headers.set('Cache-Control', 'public, max-age=60'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
+  // Het overzicht van een plek kost een stuk of twintig aanroepen van de LDV: vijf minuten bewaren is genoeg vers.
+  if (isPlek(pathname)) { r.headers.set('Cache-Control', 'public, max-age=300'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
   // De PDF wordt in de eigen pagina getoond (iframe): daar alleen frame-ancestors 'self', geen volledige CSP
   // (die zou de PDF-viewer van de browser kunnen blokkeren).
   r.headers.set('Content-Security-Policy', pathname.startsWith('/api/dans/pdf/') ? "frame-ancestors 'self'" : CSP);
@@ -61,10 +78,10 @@ async function same(a, b) {
 }
 
 // ---------- sessie ----------
-const cookieName = url => (url.protocol === 'https:' ? '__Host-ldv_sessie' : 'ldv_sessie');
+const cookieName = url => (url.protocol === 'https:' ? '__Host-edv_sessie' : 'edv_sessie');
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const sessionKey = env => crypto.subtle.importKey('raw', enc.encode(`ldv-sessie\n${env.AUTH_USER}\n${env.AUTH_PASS}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const sessionKey = env => crypto.subtle.importKey('raw', enc.encode(`edv-sessie\n${env.AUTH_USER}\n${env.AUTH_PASS}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 
 async function sessionCookie(env, url) {
   const expires = String(Date.now() + SESSION_MAX_AGE * 1000);
@@ -87,12 +104,12 @@ function loginPage(next, error) {
 <html lang="nl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inloggen | LDV-demo</title>
+  <title>Inloggen | EDV-demo</title>
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="kop"><span class="merk"><strong>LDV-demo</strong> <span>één vraag, alle bronnen</span></span></header>
+  <header class="kop"><span class="merk"><strong>EDV-demo</strong> <span>één vraag, alle bronnen</span></span></header>
   <main class="inlog">
     <h1>Inloggen</h1>
     <p>Deze demo is intern: hij gebruikt ook interne data van de Rijksdienst voor het Cultureel Erfgoed (de Rijkscollectie) en is alleen toegankelijk met een gebruikersnaam en wachtwoord.</p>
@@ -164,10 +181,39 @@ async function dansPdf(request, id) {
   return new Response(r.body, { status: r.status, headers: kop });
 }
 
+// /ogc/...: OGC API Features op de zoekprojectie (../ogc.js; dezelfde module als in server.mjs). Openbaar en zonder
+// inlog, zodat QGIS of ArcGIS het adres kan openen: alleen lezen, alleen openbare data uit rce/erfgoed, geen secrets.
+const isOgc = pathname => pathname === '/ogc' || pathname.startsWith('/ogc/');
+async function ogcApi(request, url, env) {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Accept, Content-Type' };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (!['GET', 'HEAD'].includes(request.method)) return json(405, { error: 'alleen GET' }, { Allow: 'GET, HEAD, OPTIONS', ...cors });
+  // Objecten per pagina: standaard 100 (past in de rekentijd van het gratis abonnement); met de variabele OGC_MAX
+  // (wrangler.jsonc, "vars") tot 1000 bij een betaald abonnement.
+  const a = await ogc(url, `${url.origin}/ogc`, fetch, { maximum: Number(env.OGC_MAX) || 100 });
+  return new Response(request.method === 'HEAD' ? null : a.body, { status: a.status, headers: { 'Content-Type': a.type, ...cors } });
+}
+
+// /api/plek: "wat speelt er op deze plek?" als één JSON-antwoord (../plek-api.js; dezelfde module als in server.mjs).
+// Openbaar en zonder inlog, net als /ogc: alleen lezen, alleen openbare bronnen van de LDV, geen secrets. De
+// Rijkscollectie (intern, met token) doet daarom niet mee.
+const isPlek = pathname => pathname === '/api/plek';
+async function plek(request, url) {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Accept, Content-Type' };
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (!['GET', 'HEAD'].includes(request.method)) return json(405, { error: 'alleen GET' }, { Allow: 'GET, HEAD, OPTIONS', ...cors });
+  const log = [];
+  let a;
+  try { a = await logboek.run(log, () => plekApi(url, `${url.origin}/api/plek`, { log })); } catch (e) { return json(500, { fout: String(e.message ?? e) }, cors); }
+  return new Response(request.method === 'HEAD' ? null : a.body, { status: a.status, headers: { 'Content-Type': a.type, ...cors } });
+}
+
 async function handle(request, env) {
-  if (!env.AUTH_USER || !env.AUTH_PASS || !env.TRIPLY_TOKEN) return new Response('De demo is nog niet geconfigureerd (secrets ontbreken).', { status: 503 });
   const url = new URL(request.url);
   const { pathname } = url;
+  if (isOgc(pathname)) return ogcApi(request, url, env);
+  if (isPlek(pathname)) return plek(request, url);
+  if (!env.AUTH_USER || !env.AUTH_PASS || !env.TRIPLY_TOKEN) return new Response('De demo is nog niet geconfigureerd (secrets ontbreken).', { status: 503 });
 
   if (pathname === '/login') {
     if (request.method === 'POST') return login(request, env, url);

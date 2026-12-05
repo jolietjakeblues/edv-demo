@@ -11,6 +11,10 @@ let volgnummer = 0;
 export const onLog = fn => { listeners.add(fn); fn(log); };
 export const clearLog = () => { log.length = 0; listeners.forEach(fn => fn(log)); };
 const notify = () => listeners.forEach(fn => fn(log));
+// Op de server (de API /api/plek) krijgt elke aanroep van buiten een eigen logboek, zodat gelijktijdige aanroepen niet
+// door elkaar lopen en er niets blijft hangen. logbron() geeft dat logboek (een lijst), of niets: dan het paneel.
+let logbron = null;
+export const zetLogbron = fn => { logbron = fn; };
 
 // Een curl-opdracht die precies dezelfde aanroep doet (voor bash; enkele aanhalingstekens ontsnapt).
 const sh = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -39,7 +43,8 @@ export async function call(opts) {
   if (opts.form) { entry.form = opts.form; entry.contentType = 'application/x-www-form-urlencoded'; init.body = new URLSearchParams(opts.form); }
   if (entry.contentType) init.headers['Content-Type'] = entry.contentType;
   if (opts.accept) init.headers.Accept = opts.accept;
-  log.unshift(entry); notify();
+  const eigen = logbron?.();
+  if (eigen) eigen.push(entry); else { log.unshift(entry); notify(); }
   try {
     const res = await fetch(opts.url, init);
     if (opts.binair) {

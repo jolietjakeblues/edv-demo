@@ -89,6 +89,8 @@ ul.delen .via { font-size: 12px; color: var(--zacht); margin-top: 4px; display: 
 .chips { margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap; }
 .chip { font-size: 11.5px; border-radius: 10px; padding: 1px 8px; background: #e7f1fb; color: var(--accent); }
 .chip.oud { background: #f9eeda; color: #7a4b00; }
+/* Bibliotheek: e-document, film, cd-rom (in de catalogus een "boek" of "artikel") */
+.chip.vorm-edoc { background: #e5f4e4; color: #1b5e20; } .chip.vorm-av { background: #efedff; color: #3b2f8f; }
 button.jaar { font-size: 12px; padding: 1px 6px; margin: 0 2px; border: 1px solid var(--lijn); background: var(--vlak); border-radius: 3px; cursor: pointer; }
 button.jaar:hover { border-color: var(--accent); }
 
@@ -98,7 +100,7 @@ button.jaar:hover { border-color: var(--accent); }
 .oudekaart button.gekozen { background: var(--accent); color: #fff; border-color: var(--accent); }
 .oudekaart button small { display: block; font-size: 10.5px; opacity: .75; }
 .oudekaart .regel { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.soort-OGC { background: #b39ddb; color: #10161c; } .soort-Allmaps { background: #ef9a9a; color: #10161c; } .soort-Index { background: #90a4ae; color: #10161c; }
+.soort-OGC { background: #b39ddb; color: #10161c; } .soort-API { background: #80cbc4; color: #10161c; } .soort-Allmaps { background: #ef9a9a; color: #10161c; } .soort-Index { background: #90a4ae; color: #10161c; }
 
 /* object */
 .objectkop { background: var(--wit); border: 1px solid var(--lijn); border-radius: 4px; padding: 14px 16px; margin-bottom: 12px; }
@@ -126,6 +128,15 @@ table.lagen { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.lagen td, table.lagen th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--vlak); vertical-align: top; }
 table.lagen th { color: var(--zacht); font-weight: 600; }
 table.lagen tr.groep th { padding-top: 10px; color: var(--tekst); }
+/* Van CEO naar één document: het pad in CEO naast het veld in de zoekprojectie */
+table.projectie td.pad { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+table.projectie td.afgeleid { color: var(--zacht); font-style: italic; }
+table.projectie td.stappen { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+table.projectie code { font-size: 12.5px; word-break: break-all; }
+#blok-projectie .tegels { margin-top: 4px; }
+#blok-projectie .inhoud > p { margin: 10px 0 6px; }
+details.uitklap { margin-top: 8px; } details.uitklap summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.naar-projectie { margin-top: 8px; }
 .voortgang { font-variant-numeric: tabular-nums; color: var(--zacht); }
 button.knop { padding: 6px 12px; border: 1px solid var(--accent); background: var(--wit); color: var(--accent); border-radius: 4px; cursor: pointer; }
 
@@ -286,3 +297,17 @@ svg.lijntje path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .balk .waarde { font-variant-numeric: tabular-nums; } .balk.leeg .waarde { color: var(--zacht); font-size: 11px; text-align: center; }
 .balk .dag { color: var(--zacht); }
 details.statusblok summary { cursor: pointer; font-weight: 600; }
+
+/* Downloads en het scherm API (download.js, ogc.js) */
+.downloads { margin: 8px 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+button.downloadknop { font-size: 12px; padding: 3px 10px; border: 1px solid var(--accent); background: var(--wit); color: var(--accent); border-radius: 3px; cursor: pointer; }
+button.downloadknop:hover { background: var(--accent); color: #fff; }
+button.downloadknop:disabled { opacity: .5; cursor: default; }
+.laagdownload { font-size: 11px; }
+#verkeer .downloads { margin: 6px 0 2px; }
+.api-adres code { font-size: 15px; padding: 4px 8px; }
+.api h3 { font-size: 15px; margin-top: 14px; }
+.api table.lagen { margin: 10px 0; }
+.plekform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.plekform input { flex: 1 1 260px; max-width: 420px; padding: 6px 8px; font: inherit; }
+#plek-uit pre { max-height: 260px; overflow: auto; font-size: 12px; background: #f4f6f8; padding: 8px; border-radius: 4px; }

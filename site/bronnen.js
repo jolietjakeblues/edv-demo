@@ -36,6 +36,22 @@ export const SPARQL_IS_RM = s => `GRAPH <https://linkeddata.cultureelerfgoed.nl/
 export const statusVan = src => eerste(src, `${ns('ceo-elastic')}juridischeStatus`) ?? null;
 const STATUSWOORD = { rijksmonument: 'Rijksmonument', 'geen rijksmonument': 'Geen rijksmonument (juridische status)', voorbeschermd: 'Voorbeschermd (nog geen rijksmonument)' };
 
+// De bibliotheek kent alleen de soorten "boek" en "artikel". Dat een record een e-document, een film of een cd-rom is,
+// staat in de annotatie (omschrijving) en de omvang. Gemeten op 5 december: 5.738 records met een e-document of pdf,
+// 307 met cd-rom, dvd of video. Een link naar het bestand zelf heeft de linked data niet; alleen de cataloguspagina.
+export function vormVan(src) {
+  const p = ns('bibliotheek-elastic');
+  const annotatie = get(src, `${p}omschrijving`).join(' ; '), omvang = [...get(src, `${p}omvang`), ...get(src, `${p}paginering`)].join(' ; ');
+  const vorm = [];
+  if (/alleen beschikbaar als e-document/i.test(annotatie)) vorm.push({ soort: 'edoc', label: 'alleen als e-document' });
+  else if (/e-document/i.test(annotatie)) vorm.push({ soort: 'edoc', label: 'ook als e-document' });
+  else if (/\bpdf\b/i.test(omvang)) vorm.push({ soort: 'edoc', label: 'pdf' });
+  if (/\b(dvd-video|dvd video|video|videoband|videocassette|blu-?ray|film)\b/i.test(omvang) || /^\s*\d*\s*dvd\b(?!-rom)/i.test(omvang)) vorm.push({ soort: 'av', label: 'film of video' });
+  else if (/\b(cd-?rom|dvd-?rom)\b/i.test(omvang)) vorm.push({ soort: 'av', label: 'cd-rom' });
+  else if (/\b(cd|geluidsopname|geluidscassette|grammofoonplaat)\b/i.test(omvang)) vorm.push({ soort: 'av', label: 'geluid' });
+  return vorm;
+}
+
 export const BRONNEN = [
   {
     key: 'erfgoed', nummers: ['rijksmonumentnummer'].map(k => `${ns('ceo-elastic')}${k}`), naam: 'Kennisregistratie', dienst: 'Erfgoed-ceo', pad: 'rce/erfgoed/services/Erfgoed-ceo', kleur: '#c0392b',
@@ -94,6 +110,7 @@ export const BRONNEN = [
       return {
         titel: eerste(src, `${p}titel`), sub: [eerste(src, `${p}soort`), eerste(src, `${p}jaar`), get(src, `${p}auteur`).slice(0, 2).join('; '), eerste(src, `${p}tijdschrift`)].filter(Boolean).join(' · '),
         tekst: eerste(src, `${p}samenvatting`) ?? get(src, `${p}onderwerp`).join(', '), link: eerste(src, `${p}catalogus`), rm: eerste(src, `${p}rijksmonumentnummer`),
+        vorm: vormVan(src),
       };
     },
   },

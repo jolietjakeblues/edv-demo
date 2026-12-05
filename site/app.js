@@ -1,4 +1,4 @@
-// LDV-demo: één zoekvraag naar alle Elastic-services, een objectscherm per rijksmonument (SPARQL, Elastic, WFS)
+// EDV-demo: één zoekvraag naar alle Elastic-services, een objectscherm per rijksmonument (SPARQL, Elastic, WFS)
 // en een paneel dat elke aanroep toont. Geen eigen database, geen kopieën: alles live uit de LDV en de RCE-geodiensten.
 import { onLog, clearLog, asCurl, elastic, sparql, LDV, GEO } from './api.js';
 import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list, IS_RM, SPARQL_IS_RM, STATUS_RM, statusVan } from './bronnen.js';
@@ -14,6 +14,15 @@ import { zoekSoepel } from './zoek.js';
 import { toonDossier } from './dossier.js';
 import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, monumentenOpKaart, zoekInGebied, ligtIn, gebiedVanTreffer, functiesIn } from './gebied.js';
 import { muurschilderingen, BRON_MUUR } from './muur.js';
+import { vanCeoNaarDocument, padTekst, DIEPTE } from './projectie.js';
+import { bewaarCsv, bewaarGeoJson, downloadbalk, downloadsVoor, wfsAls, laagAls } from './download.js';
+
+// Het eigen OGC-adres van de demo (ogc.js, via de server of de Worker): de kennisregistratie als kaartlaag.
+const OGC_EIGEN = `${location.origin}/ogc`;
+// Het overzicht van een monument, naam of punt als één JSON-antwoord (plek-api.js; server.mjs en de Worker).
+const PLEK_API = `${location.origin}/api/plek`;
+// Wat de zoekkolommen nu tonen, voor de downloadknoppen: één regel per treffer, met de ligging als die er is.
+let zoekTreffers = [];
 
 // Knop bij een rapport met een DANS-DOI: opent de PDF via de proxy, op de pagina met het zoekwoord.
 // Op het objectscherm geldt de laatste zoekvraag (eerst "tempels Elst", dan de kerk: het rapport opent bij "tempel").
@@ -64,7 +73,7 @@ function kiesbalk(map) {
 }
 
 // Het menu "Object" gaat naar het laatst gekozen object.
-const OBJECT_SLEUTEL = 'ldv-demo-object';
+const OBJECT_SLEUTEL = 'edv-demo-object';
 function onthoudObject(hash) {
   try { sessionStorage.setItem(OBJECT_SLEUTEL, hash); } catch { /* privémodus */ }
   $('nav-object').href = hash; $('nav-object').hidden = false;
@@ -114,9 +123,9 @@ function tekenVerkeer(log) {
 }
 // Welke bron een aanroep bevraagt: de dataset in de LDV, of anders de server.
 function systeem(url) {
-  try { const u = new URL(url, location.href); const m = /\/datasets\/([^/]+\/[^/]+)/.exec(u.pathname); return m ? m[1] : u.pathname.startsWith('/api/rk') ? 'rce/rijkscollectie-rce' : u.pathname.startsWith('/api/dans') ? 'DANS' : u.host === location.host ? 'deze pagina' : u.hostname; } catch { return url; }
+  try { const u = new URL(url, location.href); const m = /\/datasets\/([^/]+\/[^/]+)/.exec(u.pathname); return m ? m[1] : u.host === location.host && u.pathname.startsWith('/ogc') ? 'OGC-API van de demo (op rce/erfgoed)' : u.host === location.host && u.pathname === '/api/plek' ? 'API van de demo (op de LDV)' : u.pathname.startsWith('/api/rk') ? 'rce/rijkscollectie-rce' : u.pathname.startsWith('/api/dans') ? 'DANS' : u.host === location.host ? 'deze pagina' : u.hostname; } catch { return url; }
 }
-const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst' };
+const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', API: 'overzicht', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst' };
 function regel(e) {
   const li = el('li');
   const d = el('details');
@@ -139,6 +148,13 @@ function regel(e) {
   kopie.type = 'button';
   kopie.addEventListener('click', () => navigator.clipboard?.writeText(curl).then(() => { kopie.textContent = 'gekopieerd'; }));
   det.append(el('h4', null, 'Dezelfde vraag als curl ', kopie, e.method === 'GET' ? link(e.url, 'open in browser') : ''), el('pre', 'curl', curl));
+  // Elke vraag is ook een download: SPARQL geeft zelf CSV, de treffers van Elastic worden een tabel, en de kaartdienst
+  // levert dezelfde objecten als CSV, Shapefile of GeoJSON.
+  const dl = downloadsVoor(e);
+  if (dl.length) det.append(downloadbalk('Dit antwoord bewaren:', dl));
+  else if (e.soort === 'WFS' && e.method === 'GET') {
+    det.append(el('p', 'downloads', 'Dit antwoord bewaren: ', link(wfsAls(new URL(e.url, location.href).href, 'csv'), 'CSV'), ' · ', link(wfsAls(new URL(e.url, location.href).href, 'SHAPE-ZIP'), 'Shapefile'), ' · ', link(e.url, 'GeoJSON')));
+  }
   if (e.fout) det.append(el('h4', null, 'Fout'), el('pre', null, e.fout));
   if (e.response != null) {
     let r = e.response;
@@ -205,6 +221,8 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
       if (k.beeld) { const img = el('img', 'duim'); img.src = k.beeld; img.alt = ''; img.loading = 'lazy'; li.append(img); }
       li.append(el('h3', null, link(k.link, kort(k.titel ?? h._id, 140))));
       if (k.sub) li.append(el('div', 'sub', k.sub));
+      // Bibliotheek: een e-document, film of cd-rom staat in de catalogus als "boek" of "artikel"; hier staat wat het is.
+      if (k.vorm?.length) li.append(el('div', 'chips', k.vorm.map(v => el('span', `chip vorm-${v.soort}`, v.label))));
       const frag = Object.entries(h.highlight ?? {}).find(([veld]) => !/#(titel|naam)$|schema org\/name$/.test(veld))?.[1]?.[0];
       if (frag) li.append(markeer(frag)); else if (k.tekst) li.append(el('p', 'tekst', kort(k.tekst, 220)));
       const chips = naamChips(h, set);
@@ -218,6 +236,8 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
       const dk = dansKnop(k, set || gebied ? '' : q);
       if (dk) li.append(dk);
       ul.append(li);
+      zoekTreffers.push({ bron: bron.naam, titel: k.titel ?? h._id, toelichting: k.sub ?? '', rijksmonumentnummer: k.rm ?? '', link: k.link ?? '', id: h._id,
+        breedte: geom ? r5(geom.point.lat) : '', lengte: geom ? r5(geom.point.lon) : '', geom });
       const doel = k.rm ? `#rm=${k.rm}` : geom ? plekHash(geom.point) : null;
       tekenGeometrie(kaartLaag, geom, bron.kleur, `<strong>${esc(bron.naam)}</strong><br>${esc(kort(k.titel ?? '', 120))}${doel ? `<br><a href="${doel}">Bekijk overzicht →</a>` : ''}`);
     }
@@ -266,6 +286,14 @@ function toonZoek(q) {
   let gezet = false;
   laag.on('layeradd', () => { if (!gezet || laag.getLayers().length < 40) { map.fitBounds(laag.getBounds(), { maxZoom: 14, padding: [20, 20] }); gezet = true; } });
   const kolommen = $('kolommen');
+  // Downloads: wat de kolommen tonen als CSV (alle treffers) of GeoJSON (de treffers met een ligging).
+  zoekTreffers = [];
+  const treffers = zoekTreffers, zonderGeom = t => { const { geom, ...rest } = t; return rest; };
+  const ogcLink = el('a', null, 'de kennisregistratie als kaartlaag (OGC-API)'); ogcLink.href = '#api';
+  kolommen.before(downloadbalk('Download de treffers hieronder:', [
+    ['CSV', () => { if (!treffers.length) return 'nog geen treffers'; bewaarCsv(`zoek ${q}`, treffers.map(zonderGeom)); return `${nl(treffers.length)} treffers uit ${new Set(treffers.map(t => t.bron)).size} bronnen`; }],
+    ['GeoJSON', () => { const n = treffers.filter(t => t.geom).length; if (!n) return 'geen treffers met een ligging'; bewaarGeoJson(`zoek ${q}`, treffers.map(({ breedte, lengte, ...t }) => t)); return `${nl(n)} van ${nl(treffers.length)} treffers hebben een ligging`; }],
+  ], el('span', 'bronregel', 'of open ', ogcLink)));
   const gv = leesGebiedsvraag(q);
   if (!gv && !/^gemeente\s/i.test(q)) { const a = el('a', null, `Alles over “${q}” in één overzicht →`); a.href = `#dossier=${encodeURIComponent(q)}`; $('zoekform').after(el('p', 'naar-dossier', a, el('span', 'bronregel', ' of kies hieronder een treffer'))); }
   const zoek = (set, naamBijNummer = '', puntBijNummer = null, gebied = null) => {
@@ -320,6 +348,15 @@ function toonZoek(q) {
           L.circleMarker([pg.point.lat, pg.point.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 1, fillColor: '#c0392b', fillOpacity: 0.9 })
             .bindPopup(`<strong>${esc(eerste(h._source, C('naam')) ?? eerste(h._source, C('volledigAdres')) ?? `Rijksmonument ${rm}`)}</strong><br>${esc(eerste(h._source, C('hoofdfunctie')) ?? '')} · rijksmonument ${esc(rm)}<br><a href="#rm=${esc(rm)}">Bekijk overzicht →</a>`).addTo(punten);
         }
+        // De monumenten in het gebied (dezelfde als de punten op de kaart) als bestand.
+        const rijen = d.hits.hits.map(h => { const s = h._source, pg = geometryFor(s); return {
+          rijksmonumentnummer: eerste(s, C('rijksmonumentnummer')), naam: eerste(s, C('naam')) ?? '', adres: eerste(s, C('volledigAdres')) ?? '', gebied: g.naam,
+          hoofdfunctie: eerste(s, C('hoofdfunctie')) ?? '', uri: s['@id'] ?? h._id, breedte: pg ? r5(pg.point.lat) : '', lengte: pg ? r5(pg.point.lon) : '', geom: pg }; });
+        const deel = `${g.naam}${functie ? ` ${functie.label}` : ''}`;
+        if (rijen.length) info.append(downloadbalk(`Download de ${nl(rijen.length)} monumenten op de kaart:`, [
+          ['CSV', () => { bewaarCsv(`monumenten in ${deel}`, rijen.map(zonderGeom)); return `${nl(rijen.length)} monumenten`; }],
+          ['GeoJSON', () => `${nl(bewaarGeoJson(`monumenten in ${deel}`, rijen.map(({ breedte, lengte, ...t }) => t)))} monumenten met een ligging`],
+        ]));
       }).catch(() => {});
     })().catch(e => { info.replaceChildren(el('p', 'foutmelding', `Gebied: ${e.message}`)); });
     return;
@@ -421,7 +458,9 @@ async function toonObject(rm) {
       : 'Let op: bij dit object staat geen juridische status in de kennisregistratie.'),
     el('p', 'sub', `${soort} ${rm}`, uniek('adres').length ? ` · ${uniek('adres').join('; ')}` : '', uniek('plaats').length ? `, ${uniek('plaats')[0]}` : '', r0.datum ? ` · ingeschreven ${r0.datum}` : '', ' · ', link(r0.rm, 'in de LDV')),
     r0.omschrijving ? el('p', 'omschrijving', kort(r0.omschrijving, 700)) : '',
-    el('p', 'bronregel', 'Omschrijving: formeel standpunt van de RCE (ceo:formeelStandpunt true). Bron: SPARQL op rce/cho.'));
+    el('p', 'bronregel', 'Omschrijving: formeel standpunt van de RCE (ceo:formeelStandpunt true). Bron: SPARQL op rce/cho.'),
+    // Hetzelfde monument via het eigen OGC-adres van de demo: één GeoJSON-object, te openen in een GIS.
+    isRm ? el('p', 'downloads', 'Dit monument als bestand: ', link(`${OGC_EIGEN}/collections/rijksmonumenten/items/${rm}`, 'GeoJSON (OGC-API)'), ' · ', link(r0.rm, 'linked data (LDV)'), ' · ', link(`${PLEK_API}?rm=${rm}`, 'het hele overzicht als JSON (API)')) : '');
   if (vlak) tekenGeometrie(laag, vlak, '#c0392b');
   if (punt) tekenGeometrie(laag, { kind: 'punt', point: punt.point }, '#c0392b', `Rijksmonument ${rm}`);
   if (laag.getLayers().length) map.fitBounds(laag.getBounds(), { maxZoom: 17, padding: [40, 40] });
@@ -444,7 +483,60 @@ async function toonObject(rm) {
     el('div', 'inhoud', lijstDeel, uitleg));
   $('blokken').append(sectie);
   toonDossier(null, `rm:${rm}`, { stappen, kern: kernDeel, lijst: lijstDeel });
+  blokProjectie(rm, kop);
   if (lat != null) omgeving(map, lat, lon);
+}
+
+// Van CEO naar één document (projectie.js): wat in rce/cho over knopen verspreid staat, naast het ene document in de
+// zoekprojectie. Voor de architecten in de zaal: waarom de zoekdienst niet rechtstreeks op rce/cho staat.
+async function blokProjectie(rm, kop) {
+  const b = blok('Van CEO naar één document', 'hoe dit monument doorzoekbaar wordt: de kennisregistratie (rce/cho, gemodelleerd naar CEO) naast de zoekprojectie (Erfgoed-ceo)', true);
+  b.b.id = 'blok-projectie';
+  // Bovenaan het overzicht een sprong naar dit blok (geen #-link: de hash is de route van de pagina).
+  const spring = el('button', 'knop', 'Hoe wordt dit monument doorzoekbaar? ↓'); spring.type = 'button';
+  spring.addEventListener('click', () => b.b.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  kop.append(el('p', 'naar-projectie', spring));
+  try {
+    const r = await vanCeoNaarDocument(rm);
+    if (!r.uri) { b.inhoud.replaceChildren(el('p', 'leeg', 'Dit monument staat niet in de zoekprojectie (Erfgoed-ceo is een oudere lading dan rce/cho).')); return; }
+    const tegel = (getal, tekst, cls) => el('div', `tegel${cls ? ` ${cls}` : ''}`, el('strong', null, getal), el('span', null, tekst));
+    const metPad = r.velden.filter(v => v.pad);
+    const ver = metPad.filter(v => v.stappen >= 2).length;
+    const tegels = el('div', 'tegels',
+      tegel(nl(r.aantalKnopen), `knopen in rce/cho: het monument en ${nl(r.aantalKnopen - 1)} eromheen`, 'letop'),
+      tegel(`tot ${r.maxStappen}`, `stappen naar een waarde; ${nl(ver)} van de ${nl(r.velden.length)} velden komen van een andere knoop`, 'letop'),
+      tegel(`1 document`, `in de zoekprojectie, met ${nl(r.velden.length)} velden`),
+      r.sdoVelden ? tegel(nl(r.sdoVelden.length), 'velden voor hetzelfde monument in de schema.org-index (Erfgoed-sdo-nl5)') : '');
+    // Het voorbeeld in gewone woorden, met de waarden van dit monument.
+    const vb = n => r.velden.find(v => v.naam === n && v.pad);
+    const f = vb('functie') ?? vb('hoofdfunctie'), w = vb('woonplaatsnaam');
+    const voorbeeld = f && w
+      ? `Voor dit monument: “${f.waarden[0]}” staat bij een begrip (${padTekst(f.pad)}${f.viaLabel ? ' → label' : ''}) en “${w.waarden[0]}” bij een adres (${padTekst(w.pad)}). Een zoekdienst rechtstreeks op rce/cho heeft die twee woorden in twee verschillende documenten, en geen van beide is het monument zelf. In de projectie staan ze samen in één document, dus “${f.waarden[0].toLowerCase()} ${w.waarden[0]}” vindt het monument.`
+      : '';
+    const uitleg = el('p', null, 'Een zoekdienst in de LDV maakt van elke knoop één document en legt geen verbanden tussen documenten. Wat niet in hetzelfde document staat, vind je niet samen. Daarom maakt een CONSTRUCT-vraag op rce/cho per erfgoedobject één plat document; daarop staat de zoekdienst. ', voorbeeld);
+    const waarde = v => { const t = v.waarden.map(x => kort(x, 70)).join('; '); return /^https?:/.test(v.waarden[0]) ? el('code', null, t) : t; };
+    const veldTabel = el('table', 'lagen projectie',
+      el('thead', null, el('tr', null, el('th', null, 'Veld in het document'), el('th', null, 'Waarde'), el('th', null, 'Waar het in CEO staat'), el('th', null, 'Stappen'))),
+      el('tbody', null, [...r.velden].sort((a, c) => (c.stappen ?? -1) - (a.stappen ?? -1) || a.naam.localeCompare(c.naam)).map(v => el('tr', null,
+        el('td', null, el('code', null, v.naam)), el('td', null, waarde(v)),
+        el('td', v.pad ? 'pad' : 'afgeleid', v.pad ? `${padTekst(v.pad)}${v.viaLabel ? ' → label van het begrip' : v.jaar ? ' (het jaar)' : ''}` : v.afgeleid),
+        el('td', 'stappen', v.stappen ?? '–')))));
+    const wegTabel = el('table', 'lagen projectie',
+      el('thead', null, el('tr', null, el('th', null, 'Waar het in CEO staat'), el('th', null, 'Waarde'), el('th', null, 'Stappen'))),
+      el('tbody', null, r.weggelaten.map(p => el('tr', null, el('td', 'pad', padTekst(p)), el('td', null, p.labels[0] ?? kort(p.waarde, 70)), el('td', 'stappen', p.stappen)))));
+    const zaken = r.weggelaten.filter(p => p.laatste === 'zaakidentificatie').length;
+    b.zet(r.velden.length);
+    b.inhoud.replaceChildren(tegels, uitleg,
+      el('details', 'uitklap', el('summary', null, `De ${nl(r.velden.length)} velden van het document, en waar elk in CEO vandaan komt`), veldTabel,
+        el('p', 'bronregel', `De knopen om het monument: ${r.soortenKnopen.join(', ')}. Stappen: het aantal eigenschappen van het monument naar de waarde, gemeten tot ${DIEPTE}. Het label van een begrip (functie, gemeente, status) staat in een thesaurus, één stap verder. De koppeling tussen veld en pad legt deze pagina zelf, op naam en waarde.`)),
+      el('details', 'uitklap', el('summary', null, `Wat niet meegaat: ${nl(r.weggelaten.length)} waarden blijven alleen in rce/cho`), wegTabel,
+        el('p', 'bronregel', 'De projectie is een zoeksleutel, geen tweede bron: het document heeft de URI van het object, en wie doorklikt komt bij het volledige object in rce/cho. ',
+          zaken ? `Ook de ${zaken === 1 ? 'zaak' : `${nl(zaken)} zaken`} bij dit monument ${zaken === 1 ? 'staat' : 'staan'} niet in het document; de demo haalt zaaknummers daarom met SPARQL op (zie “Rapporten, boeken en passages”).` : '')),
+      r.sdoVelden ? el('details', 'uitklap', el('summary', null, `Ter vergelijking: de ${nl(r.sdoVelden.length)} velden in schema.org`),
+        el('p', null, r.sdoVelden.map((n, i) => [i ? ', ' : '', el('code', null, n)])),
+        el('p', 'bronregel', 'De schema.org-index gebruikt een paar algemene eigenschappen. Juridische status, gemeente naast kadastrale gemeente, hoofdfunctie en de URI’s van de begrippen passen daar niet in.')) : '',
+      el('p', 'bronregel', 'Bron: links SPARQL op rce/cho, rechts de zoekdiensten Erfgoed-ceo en Erfgoed-sdo-nl5; de drie vragen staan in het paneel API-verkeer. Achtergrond: ', link('https://github.com/jolietjakeblues/elastic-ceo/blob/main/docs/achtergrond.md', 'waarom een zoekprojectie'), ' en ', link(r.uri, 'het object in de LDV'), '.'));
+  } catch (e) { b.fout(e); }
 }
 
 // Rijkscollectie: kunst en objecten van het Rijk. Die hangt niet aan het monument (geen monumentnummer, geen zaak),
@@ -490,7 +582,8 @@ async function toonPlek(lat, lon) {
   map.fitBounds(buurtVak(lat, lon));
   kop.replaceChildren(
     el('h1', null, `Plek ${r5(lat)}, ${r5(lon)}`),
-    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Op de kaart staat wat binnen ± 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten, dier- en plantenresten. Klik erop voor de naam en het overzicht.'));
+    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Op de kaart staat wat binnen ± 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten, dier- en plantenresten. Klik erop voor de naam en het overzicht.'),
+    el('p', 'downloads', 'Deze plek als bestand: ', link(`${PLEK_API}?lat=${r5(lat)}&lon=${r5(lon)}`, 'wat ligt hier, en wat is erover bekend? JSON (API)')));
   // In welk beschermd gezicht of werelderfgoed ligt de plek?
   ligtIn(lat, lon).then(gebieden => {
     if (!gebieden.length) return;
@@ -911,7 +1004,8 @@ async function blokLagen(lat, lon, map) {
   }
   let gevonden = 0;
   const rijen = SELECTIE.map(s => {
-    const tr = el('tr', null, el('td', null, s.label), el('td', 'bronregel', '…'));
+    // Bij elke laag: de hele laag als bestand, rechtstreeks uit de kaartdienst van de RCE (WFS).
+    const tr = el('tr', null, el('td', null, s.label, el('div', 'bronregel laagdownload', 'hele laag: ', link(laagAls(GEO, s.laag, 'csv'), 'CSV'), ' · ', link(laagAls(GEO, s.laag, 'SHAPE-ZIP'), 'Shapefile'), ' · ', link(laagAls(GEO, s.laag, 'application/json'), 'GeoJSON'))), el('td', 'bronregel', '…'));
     // na de laatste rij van de groep invoegen
     let na = groepen.get(s.groep);
     while (na.nextSibling && !na.nextSibling.classList.contains('groep')) na = na.nextSibling;
@@ -1041,6 +1135,64 @@ async function toonVoorbeelden() {
   }
 }
 
+// ---------------------------------------------------------------- API: de data zonder deze pagina
+// De lagen komen live uit het eigen OGC-adres (ogc.js); per laag één vraag om het aantal objecten. Alles staat in
+// het paneel API-verkeer, met de curl erbij: wat de pagina hier doet, kan een GIS of een script ook.
+async function toonApi() {
+  $('scherm').replaceChildren($('t-api').content.cloneNode(true));
+  $('api-adres').textContent = OGC_EIGEN;
+  $('api-openapi').href = `${OGC_EIGEN}/api`;
+  $('api-kopieer').addEventListener('click', () => navigator.clipboard?.writeText(OGC_EIGEN).then(() => { $('api-kopieer').textContent = 'gekopieerd'; }));
+  const vb = [
+    ['Rijksmonument 14948 (de kerk van Elst), één object', '/collections/rijksmonumenten/items/14948'],
+    ['Alles in een kaartvak rond Elst', '/collections/rijksmonumenten/items?bbox=5.83,51.91,5.86,51.93'],
+    ['Kerken in de gemeente Overbetuwe', '/collections/rijksmonumenten/items?gemeente=Overbetuwe&hoofdfunctie=Kerk'],
+    ['Gezichten met “Dordrecht” in de tekst', '/collections/gezichten/items?q=Dordrecht'],
+    ['Archeologische onderzoeksgebieden rond Elst', '/collections/onderzoeksgebieden/items?bbox=5.83,51.91,5.86,51.93&limit=20'],
+  ];
+  $('api-voorbeelden').replaceChildren(...vb.map(([tekst, pad]) => el('li', null, link(`${OGC_EIGEN}${pad}`, tekst), el('div', 'bronregel', el('code', null, `/ogc${pad}`)))));
+  // Wat speelt er op deze plek: het adres, voorbeelden, en een proef die het antwoord samenvat.
+  $('plek-adres').textContent = `${PLEK_API}?rm=14948`;
+  const pv = [
+    ['Een rijksmonument: de kerk van Elst', '?rm=14948'],
+    ['Een naam: Huis de Groote Scheere', `?q=${encodeURIComponent('Huis de Groote Scheere')}`],
+    ['Een punt: alles binnen 50 m (hier ook de Romeinse limes, werelderfgoed)', '?lat=51.9199&lon=5.8494&straal=50'],
+    ['Uitleg van de parameters', ''],
+  ];
+  $('plek-voorbeelden').replaceChildren(...pv.map(([tekst, v]) => el('li', null, link(`${PLEK_API}${v}`, tekst), el('div', 'bronregel', el('code', null, `/api/plek${decodeURIComponent(v)}`)))));
+  $('plekform').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const v = $('plek-q').value.trim(), uit = $('plek-uit');
+    if (!v) return;
+    const url = `${PLEK_API}?${/^\d+$/.test(v) ? `rm=${v}` : `q=${encodeURIComponent(v)}`}`;
+    uit.replaceChildren(el('p', 'laden', 'Het overzicht wordt samengesteld…'));
+    try {
+      const d = await call({ bron: 'API: wat speelt er op deze plek?', soort: 'API', url, accept: 'application/json', tel: j => j.aantallen?.onderdelen });
+      const a = d.aantallen;
+      uit.replaceChildren(
+        el('h3', null, d.titel, d.plek?.plaats ? `, ${d.plek.plaats}` : ''),
+        el('p', null, `${nl(a.objecten)} objecten in de kennisregistratie, ${nl(a.onderdelen)} onderdelen uit ${a.bronnen} bronnen. Samengesteld in ${nl(d.over.ms)} ms met ${d.over.aanroepen} aanroepen van de LDV. `, link(url, 'Open het hele antwoord (JSON)')),
+        el('div', 'dossierstappen', el('ol', null, d.stappen.map(s => el('li', s.status, el('strong', null, s.stap), ' ', el('span', 'uitkomst', `${s.uitkomst} (${nl(s.ms)} ms)`))))),
+        el('p', 'bronregel', 'De eerste onderdelen uit het antwoord:'),
+        el('pre', null, JSON.stringify(d.onderdelen.slice(0, 3), null, 1)));
+    } catch (e) { uit.replaceChildren(el('p', 'foutmelding', /404/.test(e.message) ? 'Niets gevonden in de kennisregistratie. Probeer een andere naam of een rijksmonumentnummer.' : `De API antwoordt niet: ${e.message}`)); }
+  });
+  const tabel = $('api-lagen');
+  try {
+    const { collections } = await call({ bron: 'OGC-API: de lagen', soort: 'OGC', url: `${OGC_EIGEN}/collections`, accept: 'application/json', tel: d => d.collections?.length });
+    tabel.replaceChildren(el('tr', null, el('th', null, 'Laag'), el('th', null, 'Objecten'), el('th', null, 'Wat erin zit'), el('th', null, 'Openen')));
+    await Promise.all(collections.map(async c => {
+      const aantal = el('td', null, '…');
+      tabel.append(el('tr', null, el('td', null, el('strong', null, c.title), el('div', 'bronregel', el('code', null, c.id))), aantal, el('td', 'bronregel', c.description),
+        el('td', null, link(`${OGC_EIGEN}/collections/${c.id}/items?limit=10`, 'eerste 10 (GeoJSON)'))));
+      try {
+        const d = await call({ bron: `OGC-API: ${c.id}, hoeveel?`, soort: 'OGC', url: `${OGC_EIGEN}/collections/${c.id}/items?limit=1`, accept: 'application/geo+json', tel: j => j.numberMatched });
+        aantal.textContent = nl(d.numberMatched);
+      } catch { aantal.textContent = '—'; }
+    }));
+  } catch (e) { tabel.replaceChildren(el('tr', null, el('td', 'foutmelding', `De OGC-API antwoordt niet: ${e.message}`))); }
+}
+
 // ---------------------------------------------------------------- routering
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -1056,6 +1208,7 @@ function route() {
   if (scherm === 'voorbeelden') return toonVoorbeelden();
   if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
   if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
+  if (scherm === 'api') return toonApi();
   // Datacontrole (menu): de ingang, diensten, datakwaliteit en data-aanwas (status.js, aanwas.js).
   if (scherm === 'controle') return toonControle($('scherm'));
   if (scherm === 'status') return toonStatus($('scherm'));

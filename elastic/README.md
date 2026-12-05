@@ -1,4 +1,4 @@
-# Elastic-services voor de LDV-demo
+# Elastic-services voor de EDV-demo
 
 Drie zoekprojecties met hun Elasticsearch-service. Elk volgt het recept van RADAR en BoneInfo: één CONSTRUCT-query maakt per object één plat document, `maak-service` maakt de templates met de Nederlandse taalanalyse, en de service wordt via de API aangemaakt.
 

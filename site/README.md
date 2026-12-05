@@ -1,18 +1,19 @@
-# LDV-demo: de demopagina
+# EDV-demo: de demopagina
 
-Kale demopagina voor de stuurgroep van 17 december 2026. De demo is **intern**: voor de architecten en de projectmanager (besluit van de gebruiker, 1 december). Daarom mag de interne Rijkscollectie erin. Hij doorzoekt met één vraag alle Elastic-services van de LDV,
+Kale demopagina voor de stuurgroep van 17 december 2026: zo zou de voorkant van de Erfgoed Data Voorziening (EDV) kunnen werken, op de data in de Linked Data Voorziening (LDV). Nog niet in de demo: downloaden (CSV, GeoPackage) en een eigen API (REST of OGC) op de data van de demo. De demo is **intern**: voor de architecten en de projectmanager (besluit van de gebruiker, 1 december). Daarom mag de interne Rijkscollectie erin. Hij doorzoekt met één vraag alle Elastic-services van de LDV,
 toont per rijksmonument wat de bronnen weten, en laat in het paneel **API-verkeer** elke aanroep zien: methode, URL, query
 of body, status, duur, aantal treffers, het ruwe antwoord en "kopieer als curl". De website slaat zelf niets op. Alle aangeroepen diensten staan CORS toe; alleen de interne Rijkscollectie en de PDF's van DANS lopen via proxyroutes van de eigen server (zie hieronder).
 
-Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:4180. In de Claude-app heet de configuratie `ldv-demo`.
+Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:4180. In de Claude-app heet de configuratie `edv-demo`.
 
 ## Schermen
 
 | Scherm | Adres | Wat het aanroept |
 |---|---|---|
 | Zoeken | `#zoek=tempels Elst` | negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
-| Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), en op verzoek alle 497 kaartlagen |
+| Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), van CEO naar één document (SPARQL `rce/cho` naast Erfgoed-ceo en Erfgoed-sdo-nl5), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
+| API | `#api` | de data zonder de pagina: het eigen OGC-adres (`/ogc`, zie "Downloads en OGC-API"), de lagen met hun aantallen, voorbeelden, de API `/api/plek` met een proef (zie "Wat speelt er op deze plek"), en waar de downloadknoppen staan |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
 | Schaal | `#schaal` | live tellingen: totalen van de Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
 | Datacontrole | `#controle`, `#status`, `#kwaliteit`, `#aanwas` | diensten en pipelines, datasets en bekende fouten, en de dagelijkse aanwas van `rce/cho` (zie "Datacontrole") |
@@ -37,6 +38,182 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 - **Een getal is een nummer.** Bestaat de zoekvraag alleen uit cijfers, dan zoekt elke bron precies in zijn nummervelden (`nummers` in `bronnen.js`: rijksmonumentnummer; bij de AKB ook zaaknummer, AKB-nummer, onderzoeksmelding- en Archisnummer; bij de bibliotheek ook het catalogusnummer; bij BoneInfo en RADAR het waarnemingsnummer), niet in adressen of teksten. "1234" gaf eerst 59 objecten met huisnummer of perceel 1234; nu alleen rijksmonument 1234 (Amsterdam). Boven de kolommen staat dat het als nummer is gelezen, met een knop naar het overzicht van dat rijksmonument en een link om toch als tekst te zoeken (`"1234"`).
 - **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. Tot dan linkt de pagina naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`).
 - Kwaliteitscontrole (lijst `front-end-kwaliteitscontrole-nl.md`), hersteld: favicon en meta description toegevoegd, een `h1` op elk scherm, zichtbare focus, onbekend pad geeft 404 (was 500), geen `console.log`. Niet van toepassing voor een interne demo achter een inlog: sitemap, canonical, social preview (de pagina staat op `noindex`). Nog niet gedaan: testen op telefoon en tablet, en volledig met het toetsenbord.
+
+## Downloads en OGC-API (`download.js`, `ogc.js`, 5 december)
+
+Aanleiding: de pitch voor de stuurgroep noemt als datadiensten onder meer exports en een OGC-API, en de demo had geen
+van beide. Er wordt niets klaargezet of bewaard: elk bestand en elke kaartlaag wordt bij de vraag gemaakt.
+
+**Downloads** (`download.js`; CSV volgens RFC 4180 met komma's en een BOM, GeoJSON in WGS84):
+
+| Waar | Wat | Hoe |
+|---|---|---|
+| Zoekscherm, boven de kolommen | de treffers als CSV; de treffers met een ligging als GeoJSON | uit wat de kolommen tonen |
+| Zoekscherm bij een gezicht of werelderfgoed | de monumenten op de kaart (tot 1.500) als CSV of GeoJSON | uit dezelfde vraag als de punten op de kaart |
+| Overzicht van een monument of plek | rapporten, boeken en passages als CSV; de objecten op de plek als GeoJSON | uit het dossier (`dossier.js`) |
+| Overzicht, kaartlagen | de hele kaartlaag als CSV, Shapefile of GeoJSON | een link naar de WFS van de RCE met een ander `outputFormat` |
+| Paneel API-verkeer, per regel | SPARQL en Elastic: knop "download als CSV"; WFS: links CSV, Shapefile, GeoJSON | SPARQL: dezelfde vraag met `Accept: text/csv`; Elastic: de treffers, één kolom per veld |
+
+GeoPackage kan niet: de kaartdienst kent `csv`, `SHAPE-ZIP`, `application/json`, KML en DXF, geen GeoPackage, en in de
+browser is het niet te maken zonder een SQLite-bibliotheek.
+
+**OGC API Features** (`ogc.js`, adres `/ogc`): deel 1 (Core) met GeoJSON en een OpenAPI-beschrijving. Eén module zonder
+DOM, gebruikt door `server.mjs` en door de Worker. Elke aanroep wordt één zoekvraag aan de Elastic-service `Erfgoed-ceo`;
+het antwoord wordt omgezet naar GeoJSON.
+
+| Adres | Wat |
+|---|---|
+| `/ogc` | startpagina met links |
+| `/ogc/conformance`, `/ogc/api` | onderdelen van de standaard; OpenAPI 3.0 |
+| `/ogc/collections`, `/ogc/collections/{laag}` | de zes lagen |
+| `/ogc/collections/{laag}/items` | objecten: `limit`, `bbox`, `q` (vrije tekst), een filter per eigenschap (`gemeente`, `woonplaatsnaam`, `hoofdfunctie`, ...), en `cursor` of `offset` om te bladeren |
+| `/ogc/collections/{laag}/items/{id}` | één object; bij rijksmonumenten is het id het rijksmonumentnummer |
+
+- **Lagen en aantallen** (5 december): rijksmonumenten 63.098 (klasse Rijksmonument met de juridische status
+  "rijksmonument"), gezichten 472, werelderfgoed 18, archeologische terreinen 13.025, onderzoeksgebieden 113.591,
+  vondstlocaties 111.898. Complexen, vondsten en grondsporen hebben in de zoekprojectie geen geometrie en zijn geen laag.
+- **Geometrie**: de eigen geometrie (`geo:asWKT`), anders de geleende (terrein: van het rijksmonument; vondstlocatie:
+  van het onderzoeksgebied), dan met `geometrieGeleend: true`. Vlakken altijd als MultiPolygon, coördinaten afgekapt op
+  zeven decimalen. Alleen WGS84.
+- **Eigenschappen**: alle velden van het zoekdocument, met de veldnaam zonder de IRI ervoor, plus `uri` (het object in
+  de linked data). Meer waarden in één veld staan achter elkaar met " | ".
+- **Bladeren**: Elastic geeft met `from`/`size` hoogstens 10.000 resultaten. Daarom sorteert elke lijst op de URI
+  (`@id.keyword`) en wijst de link `next` met `cursor=<laatste URI>` naar het vervolg (`search_after`). Getest: 12
+  pagina's van 1.000 onderzoeksgebieden, 12.000 verschillende objecten, in 4,4 s.
+- **Per pagina**: lokaal hoogstens 1.000 objecten. In de Worker standaard 100: het omzetten van 1.000 rijksmonumenten
+  (5,6 MB uit Elastic, 3,6 MB GeoJSON) kost ongeveer 50 ms rekentijd, en het gratis Workers-abonnement geeft 10 ms per
+  aanroep. Met een betaald abonnement kan het omhoog: zet in `wrangler.jsonc` `"vars": { "OGC_MAX": "1000" }`.
+  Een GIS merkt er weinig van: het volgt de link `next`.
+- **Openbaar**: `/ogc` staat in de Worker vóór de inlog (een GIS kan niet inloggen), alleen GET, met CORS open. De rest
+  van de demo blijft achter de inlog. Het is een demo: het adres verdwijnt als de Worker uit gaat.
+- **In QGIS**: Laag → Laag toevoegen → WFS / OGC API - Features → Nieuw → het adres `https://<worker>/ogc`.
+  Niet in QGIS zelf getest; wel alle adressen met curl, lokaal en in `wrangler dev`.
+- **Naast de OGC API van PDOK** (zie "Oude kaarten en OGC API"): PDOK heeft de INSPIRE-set met beschermde gebieden,
+  met per object een eigen versiedatum. Deze laag komt uit de zoekprojectie op de linked data (zo vers als die projectie), met alle velden van de
+  zoekprojectie, ook archeologie, en met de URI van elk object.
+
+Getest op 5 december: "tempels Elst" 27 treffers als CSV, 14 met ligging als GeoJSON; stadsgezicht Dordrecht 792
+monumenten; overzicht 14948: 18 onderdelen als CSV, 16 objecten als GeoJSON; `/ogc/collections/rijksmonumenten/items/14948`
+(MultiPolygon, 37 eigenschappen); kaartvak rond Elst 7 rijksmonumenten en 114 onderzoeksgebieden; kerken in Overbetuwe 21.
+
+## Wat speelt er op deze plek: één API (`plek.js`, `plek-api.js`, `/api/plek`, 5 december)
+
+De pitch van de EDV vraagt om "één slimme API" die zegt wat er op een plek speelt. De demo had die logica al, in het
+overzicht van een monument of plek (het dossier), maar verweven met de pagina. Nu staat de logica los in `plek.js`
+(`maakOverzicht`, zonder DOM) en gebruiken de pagina (`dossier.js`, alleen nog het tekenen) en de API dezelfde functie.
+
+| Aanroep | Wat |
+|---|---|
+| `GET /api/plek?rm=14948` | het overzicht van een rijksmonument |
+| `GET /api/plek?q=Huis de Groote Scheere` | de beste treffer op een naam in de kennisregistratie, en wat daarbij hoort |
+| `GET /api/plek?lat=51.9199&lon=5.8494` | alles binnen 50 m van een punt (WGS84); `straal=1..500` voor een andere afstand |
+| `&zonder=beeld,gemeente` | de beeldbank of de gemeente door de tijd overslaan |
+| `&curl=ja` | bij elke aanroep van een bron ook de curl-opdracht |
+| `GET /api/plek` | uitleg van de parameters en voorbeelden |
+
+Het antwoord (JSON):
+
+- `titel`, `plek` (ligging, plaats, gemeente) en `sleutels` (rijksmonumentnummers, zaaknummers, naam, plaatsen);
+- `objecten`: wat in de kennisregistratie bij de plek hoort, met soort, nummers, omschrijving, ligging, de URI in de
+  linked data en, als het object in een laag van de OGC-API zit, het adres van dat object als GeoJSON;
+- `onderdelen`: rapporten, boeken, passages, dier- en plantenresten, beelden en gemeenten, op volgorde van tijd, elk
+  met `gevondenVia` (de sleutel) en `staatOokIn` (de andere bron bij een dubbel record);
+- `stappen`: hoe het overzicht gemaakt is, met per stap de uitkomst en de duur;
+- `aanroepen`: elke vraag aan een bron (bron, soort, adres, status, duur, treffers);
+- `over`: tijdstip, duur, wat niet meedeed, en links (dit antwoord, de OGC-API, de pagina).
+
+Niets gevonden geeft 404 (met de stappen), een verkeerde parameter 400, een kennisregistratie die niet antwoordt 502.
+Valt één van de andere bronnen uit, dan is het antwoord 200 en heeft die stap de status `fout`.
+
+Hoe het werkt:
+
+- **Geen opslag**: elk antwoord wordt samengesteld uit de zoekdiensten en SPARQL-ingangen van de LDV, net als de pagina.
+- **Een punt** (`lat`, `lon`) is nieuw ten opzichte van de pagina: stap 1 zoekt dan alles wat binnen de straal ligt
+  (ook een groot gebied dat over het punt valt, zoals werelderfgoed), en het dichtstbijzijnde object is het uitgangspunt.
+  Op naam wordt alleen gezocht met de naam van dat ene object.
+- **De Rijkscollectie doet niet mee**: die is intern en loopt via `/api/rk` met een token. Op de pagina (na inlog) wel.
+- **Een eigen logboek per aanroep**: `api.js` houdt de aanroepen bij voor het paneel API-verkeer. Op de server zou dat
+  één lijst voor iedereen zijn; daarom krijgt elke aanroep van `/api/plek` een eigen lijst (`zetLogbron` in `api.js`,
+  met `AsyncLocalStorage` in `server.mjs` en de Worker; de Worker heeft daarvoor de vlag `nodejs_als` in `wrangler.jsonc`).
+- **Openbaar**: `/api/plek` staat in de Worker vóór de inlog, net als `/ogc`: alleen GET, CORS open, geen secrets,
+  alleen openbare bronnen. Het antwoord mag vijf minuten bewaard worden (`Cache-Control: public, max-age=300`).
+
+Gemeten op 5 december (lokaal): rijksmonument 14948 geeft 16 objecten en 46 onderdelen uit 7 bronnen in 0,2 tot 0,5 s
+met 14 aanroepen (39 kB); met `zonder=beeld,gemeente` 18 onderdelen met 9 aanroepen, dezelfde 18 als op de pagina.
+"Huis de Groote Scheere": 12 objecten, 8 onderdelen, 20 aanroepen. Het punt 51.9199, 5.8494 (Elst): 20 objecten
+(3 rijksmonumenten, 15 onderzoeksgebieden, 2 keer werelderfgoed: de limes), 49 onderdelen, 20 aanroepen. Zes
+gelijktijdige aanroepen in `wrangler dev`: elk antwoord heeft zijn eigen aanroepen.
+
+Bekende punten:
+
+- **Rekentijd in de Worker**: een antwoord kost lokaal ruwweg 30 tot 50 ms rekentijd (grof gemeten, Windows telt in
+  stappen van 16 ms); het gratis Workers-abonnement geeft 10 ms per aanroep. Niet online getest. Geeft de Worker
+  een fout over rekentijd, dan helpt een betaald abonnement of `zonder=beeld,gemeente`.
+- **Grote antwoorden**: een plek met lange omschrijvingen is groot ("Dom Utrecht": 215 kB).
+- **Geen geometrie in het antwoord**: alleen de ligging als punt; het vlak staat achter de link `geojson` (OGC-API).
+
+## Van CEO naar één document (`projectie.js`, 5 december)
+
+Op het overzicht van een rijksmonument staat het blok "Van CEO naar één document"; de knop "Hoe wordt dit monument
+doorzoekbaar?" onder de omschrijving springt ernaartoe. Het laat zien waarom de zoekdienst niet rechtstreeks op
+`rce/cho` staat. De uitleg komt uit `C:\AI\elastic-ceo\docs` (`achtergrond.md` en `voorbeeld-rm14948.md`, hetzelfde
+monument als het hoofdvoorbeeld van de demo), maar alles op het scherm is live gemeten.
+
+Drie aanroepen, alle drie in het paneel API-verkeer:
+
+| Aanroep | Wat |
+|---|---|
+| SPARQL op `rce/cho` | alle paden van het monument naar een waarde, tot vier stappen, binnen de graph `instanties-rce`; het label van een begrip komt er buiten de graph bij (één stap extra) |
+| Elastic `Erfgoed-ceo` | het ene document van dit monument in de zoekprojectie |
+| Elastic `Erfgoed-sdo-nl5` | hetzelfde object in de schema.org-index, voor de vergelijking; lukt die vraag niet, dan valt alleen de vergelijking weg |
+
+- **Tegels**: het aantal knopen in `rce/cho`, het grootste aantal stappen naar een waarde, het aantal velden in het
+  document en in schema.org.
+- **De velden van het document**, met per veld het pad in CEO en het aantal stappen. De koppeling legt de pagina zelf
+  (`koppel` in `projectie.js`): eerst op naam en waarde (`ceo:volledigAdres` → `volledigAdres`), dan op het label van
+  een begrip ("Kerk" achter `heeftFunctieNaam`), en een jaartal als het jaar van een datum. Velden met een andere naam
+  staan in `ANDERE_NAAM`, velden die de projectie zelf afleidt (aantal beelden, één afbeelding, de link naar het
+  register) in `AFGELEID`; beide volgen `construct/alles.rq` van elastic-ceo.
+- **Wat niet meegaat**: de waarden in CEO die niet in het document staan, zoals kennisregistratienummers,
+  `formeelStandpunt`, de registratiedata van deelregistraties, de kwaliteit en herkomst van de geometrie, en de
+  zaaknummers. Die laatste haalt de demo daarom met SPARQL op (het dossier).
+- Een pad loopt niet door een ander erfgoedobject heen (`OBJECT` in `projectie.js`): het complex waar een monument bij
+  hoort is een verwijzing. Zonder die regel telden bij rijksmonument 521052 (Tilburg) de andere monumenten van het
+  complex mee: 134 knopen in plaats van 55.
+
+Gemeten op 5 december:
+
+| Monument | Knopen | Stappen | Velden | Niet in het document | schema.org |
+|---|---|---|---|---|---|
+| 14948, kerk van Elst | 9 | tot 3 | 37 | 20 | 11 |
+| 13417, Grote Kerk Dordrecht | 11 | tot 3 | 40 | 32 | 12 |
+| 521052, Goirkestraat 68 Tilburg | 55 | tot 4 | 44 | 137 | 11 |
+
+De SPARQL-vraag duurt 0,2 tot 0,4 s. Bij Elst zijn het nu 9 knopen en niet de 7 uit `voorbeeld-rm14948.md` (19
+oktober): er hangen sindsdien twee zaken aan de kennisregistraties. Bekend punt: een jaartal dat uit een periode komt
+(het jaar van een ABR-periode) ligt verder dan vier stappen en staat dan als "niet gevonden binnen vier stappen".
+
+## E-documenten en audiovisueel in de bibliotheek (`vormVan` in `bronnen.js`, 5 december)
+
+Aanleiding: de vraag van de stuurgroep om ook ongestructureerde data (pdf, Word) en audiovisueel materiaal te laten
+zien. De B&AC-catalogus is de bibliotheek (`rce/bibliotheek`) en het DAM is de beeldbank (`rce/afbeeldingen`); beide
+zijn al zoekbron in de demo. Nageteld op 5 december:
+
+| Bron | Wat erin zit | Pdf, Word of audiovisueel |
+|---|---|---|
+| Beeldbank | 776.512 beelden: foto 565.171, aanwijzende tafel 143.317, bouwtekening 45.814, minuutplan 15.686, prent of oude tekening 5.229, verzamelplan 1.295 | geen video of geluid (alleen `schema:ImageObject`) |
+| Bibliotheek | boek 216.831, artikel 120.466; alleen de beschrijving | 5.738 records met "e-document" in de annotatie of "pdf" in de omvang (787 met een rijksmonumentnummer); 307 met cd-rom, dvd of video in de omvang (2 met een rijksmonumentnummer: 15211 en 38120) |
+
+- De bibliotheek kent alleen de soorten "boek" en "artikel". `vormVan` leest uit de annotatie (`omschrijving`) en de
+  omvang (`omvang`, `paginering`) wat het is, en de pagina toont dat als label bij de treffer: "alleen als e-document",
+  "ook als e-document", "pdf", "film of video", "cd-rom" of "geluid". In de zoekkolom en in het dossier op het overzicht.
+- Het bestand openen kan niet: de linked data heeft alleen de link naar de cataloguspagina (`schema:url`), en op de
+  cataloguspagina van een e-document (nagekeken: catalogusnummer 200115564) staat geen link naar het bestand. Te
+  regelen in de bron: het adres van het e-document als `schema:encoding` of `schema:associatedMedia` meeleveren, en de
+  soort (e-document, film) als eigen veld in plaats van in de annotatie.
+- Voorbeelden: `#zoek=Keizerstraat 35 Utrecht` (twee e-documenten bij rijksmonument 36188), `#rm=15211` (Westerkerk
+  Enkhuizen: een dvd over de restauratie van de orgelkas, tussen 32 onderdelen in het dossier). Geen van de tien
+  voorbeeldmonumenten heeft zo'n record.
 
 ## Zoeken in trappen (`zoek.js`) en het dossier (`dossier.js`), 2 december
 
@@ -250,15 +427,17 @@ AKB-rapporten met een DANS-DOI hebben een knop "open het rapport op de vindplek 
 
 ## Online zetten (Cloudflare Worker, `worker/worker.js`, `wrangler.jsonc`)
 
-Online draait de demo als Cloudflare Worker op `ldv-demo.<subdomein>.workers.dev`, naar het voorbeeld van `C:\AI\elastic-rijkscollectie`. De Worker draait vóór de statische bestanden (`run_worker_first`):
+Online draait de demo als Cloudflare Worker op `edv-demo.<subdomein>.workers.dev`, naar het voorbeeld van `C:\AI\elastic-rijkscollectie`. De Worker draait vóór de statische bestanden (`run_worker_first`):
 
 - **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging; `/logout` meldt af. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
 - **Dezelfde proxyroutes als `server.mjs`**: `/api/rk` (Rijkscollectie, token als secret), `/api/dans/files`, `/api/dans/pdf/<id>`.
+- **`/api/plek` zonder inlog** (sinds 5 december): het overzicht van een monument, naam of punt als JSON, openbaar, alleen GET, met CORS open en zonder secrets (zie "Wat speelt er op deze plek"). Getest in `wrangler dev`: `/api/plek?rm=14948` geeft 200 zonder inlog, `/api/rk` blijft 401, `/plek.js` gaat naar de inlog.
+- **De OGC-API zonder inlog** (sinds 5 december): `/ogc` en alles eronder is openbaar, alleen GET, met CORS open en zonder secrets (zie "Downloads en OGC-API"). Getest in `wrangler dev`: `/ogc` geeft 200, `/`, `/app.js` en `/ogc.js` gaan naar de inlog, `/api/rk` geeft 401.
 - **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
 - **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
 - **Secrets**: `AUTH_USER`, `AUTH_PASS`, `TRIPLY_TOKEN`. Zonder secrets geeft de Worker 503 op alles (dicht, niet open).
 
-Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, geen CSP-fouten; op 3 december de datacontrole: `#status` 28 × in orde, inclusief de GitHub-API, catalogus 6 van 6 via het NDE Datasetregister, `#aanwas`, geen CSP-fouten): de startconfiguratie `ldv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
+Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, geen CSP-fouten; op 3 december de datacontrole: `#status` 28 × in orde, inclusief de GitHub-API, catalogus 6 van 6 via het NDE Datasetregister, `#aanwas`, geen CSP-fouten): de startconfiguratie `edv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
 
 Deployen (zelf doen; vraagt een Cloudflare-login):
 
@@ -273,7 +452,7 @@ npx wrangler deploy
 
 `wrangler secret put` vraagt de waarde zelf; het token komt zo niet in een bestand of in de geschiedenis van de shell. Een nieuw wachtwoord (`secret put AUTH_PASS`) maakt alle sessies ongeldig.
 
-**Deployen vanuit de hoofdmap (3 december).** `npx wrangler deploy` in `C:\AI\demo` in plaats van `C:\AI\demo\site` maakte zelf een `wrangler.jsonc` met alleen statische bestanden. Het gevolg was een tweede Worker, `demo.<subdomein>.workers.dev`: de nieuwe pagina's, maar zonder inlog en zonder proxyroutes. Daar gaf een DANS-rapport "HTTP 404" en bleef de Rijkscollectie leeg. Het bestand in de hoofdmap beschrijft nu dezelfde Worker `ldv-demo` (met `main` en `run_worker_first`), dus deployen kan vanuit beide mappen. Controle na een deploy: wrangler meldt `ldv-demo`, en het adres vraagt om in te loggen. De Worker `demo` kan weg met `npx wrangler delete --name demo`.
+**Deployen vanuit de hoofdmap (3 december).** `npx wrangler deploy` in `C:\AI\demo` in plaats van `C:\AI\demo\site` maakte zelf een `wrangler.jsonc` met alleen statische bestanden. Het gevolg was een tweede Worker, `demo.<subdomein>.workers.dev`: de nieuwe pagina's, maar zonder inlog en zonder proxyroutes. Daar gaf een DANS-rapport "HTTP 404" en bleef de Rijkscollectie leeg. Het bestand in de hoofdmap beschrijft nu dezelfde Worker `edv-demo` (met `main` en `run_worker_first`), dus deployen kan vanuit beide mappen. Controle na een deploy: wrangler meldt `edv-demo`, en het adres vraagt om in te loggen. De Worker `demo` kan weg met `npx wrangler delete --name demo`.
 
 ## Datacontrole: diensten, datakwaliteit en data-aanwas (`status.js`, `aanwas.js`, 3 december)
 
@@ -401,7 +580,7 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 |---|---|
 | `index.html`, `style.css` | pagina en opmaak; Leaflet 1.9.4 van unpkg (met SRI), kaart van PDOK |
 | `app.js` | de schermen, de routering en het paneel API-verkeer |
-| `api.js` | elke aanroep: duur, status, treffers, time-out, curl |
+| `api.js` | elke aanroep: duur, status, treffers, time-out, curl; op de server een eigen logboek per aanroep (`zetLogbron`) |
 | `bronnen.js` | de Elastic-services en hoe een treffer eruitziet |
 | `kaartlagen.js` | WFS/WMS op een punt, punt-in-vlak, de gekozen lagen en de reeks met alle lagen |
 | `tijd.js` | gemeente door de tijd: zoekset, punt door de tijd, grens tekenen |
@@ -409,12 +588,17 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | `aanwas.js` | datacontrole: `#aanwas`, de dagtellingen van `rce/cho` uit de CHO Diff Monitor (`rce/diff-cho`) |
 | `dans.js` | een DANS-rapport openen op de pagina met het zoekwoord |
 | `zoek.js` | zoeken in trappen per bron, en de nummerketen (nummer, in de buurt, naam) |
-| `dossier.js` | het dossier: alles over één plek of object, met de sleutel waarlangs het gevonden is |
+| `dossier.js` | het dossier op de pagina: tekent het overzicht dat `plek.js` samenstelt |
+| `plek.js` | het overzicht van één plek of object: de kennisregistratie, de sleutels en de andere bronnen; zonder DOM, gebruikt door `dossier.js` en `plek-api.js` |
+| `plek-api.js` | de API `/api/plek`: het overzicht als JSON; zonder DOM, gebruikt door `server.mjs` en de Worker |
 | `gebied.js` | gezichten en werelderfgoed: herkennen, het vlak, de monumenten en functies erin, per bron wat erin ligt |
 | `muur.js` | de muurschilderingen via SPARQL (`rce/Muurschilderingen`) |
+| `projectie.js` | van CEO naar één document: de paden in `rce/cho` naast het document in de zoekprojectie |
+| `download.js` | downloads: CSV en GeoJSON van wat op het scherm staat, en een aanroep uit het paneel API-verkeer als CSV |
+| `ogc.js` | OGC API Features op de zoekprojectie (`/ogc`); zonder DOM, gebruikt door `server.mjs` en de Worker |
 | `worker/worker.js`, `wrangler.jsonc`, `.assetsignore` | de Cloudflare Worker voor online (inlog en proxyroutes) |
 | `voorbeelden.json` | de vijftien voorbeelden |
 | `oude-kaarten.js`, `oude-kaarten.json` | Allmaps: index van gegeorefereerde kaarten en de hulpfuncties (overgenomen uit `elastic-ceo`) |
 | `geo.js` | WKT naar Leaflet (overgenomen uit `C:\AI\elastic-ceo\web\geo.js`) |
 | `lagen.json` | de 497 kaartlagen uit `C:\AI\demo\geodiensten\inventaris.csv` (zonder test- en bewerkingslagen) |
-| `server.mjs` | lokale server, alleen deze bestanden |
+| `server.mjs` | lokale server: deze bestanden, de proxyroutes, `/ogc` en `/api/plek` |

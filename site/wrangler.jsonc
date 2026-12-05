@@ -1,11 +1,13 @@
-// Cloudflare Worker voor de LDV-demo (intern). Het Worker-script draait vóór de statische bestanden
+// Cloudflare Worker voor de EDV-demo (intern). Het Worker-script draait vóór de statische bestanden
 // (run_worker_first): inlogpagina voor de hele site, en proxyroutes voor de Rijkscollectie en DANS.
 // Secrets (niet in deze file): AUTH_USER, AUTH_PASS, TRIPLY_TOKEN. Zie README.md, "Online zetten".
 // De statische bestanden zijn deze map, zonder wat in .assetsignore staat (server.mjs, worker/, README, ...).
 {
-  "name": "ldv-demo",
+  "name": "edv-demo",
   "main": "worker/worker.js",
   "compatibility_date": "2026-11-15",
+  // AsyncLocalStorage: een eigen logboek per aanroep van /api/plek (worker.js).
+  "compatibility_flags": ["nodejs_als"],
   "workers_dev": true,
   // Geen aparte preview-URL per versie: één adres, minder om af te schermen.
   "preview_urls": false,

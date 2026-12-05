@@ -6,17 +6,18 @@
   <meta name="robots" content="noindex">
   <meta name="description" content="Demo van de Linked Data Voorziening van de RCE: één vraag aan alle bronnen, en alles over één monument of plek in één overzicht.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23154273%27/%3E%3Ccircle cx=%2714%27 cy=%2714%27 r=%276%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273%27/%3E%3Cpath d=%27M19 19l7 7%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
-  <title>LDV-demo: één vraag, alle bronnen</title>
+  <title>EDV-demo: één vraag, alle bronnen</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="kop">
-    <a class="merk" href="#zoek=tempels%20Elst"><strong>LDV-demo</strong> <span>één vraag, alle bronnen</span></a>
+    <a class="merk" href="#zoek=tempels%20Elst"><strong>EDV-demo</strong> <span>één vraag, alle bronnen</span></a>
     <nav aria-label="Hoofdmenu">
       <a href="#zoek=tempels%20Elst" data-scherm="zoek">Zoeken</a>
       <a href="#voorbeelden" data-scherm="voorbeelden">Voorbeelden</a>
+      <a href="#api" data-scherm="api" title="De data zonder deze pagina: downloads, een OGC-API voor QGIS en ArcGIS, en één API per plek">API</a>
       <a href="#hulp" data-scherm="hulp">Hulp</a>
       <a href="#controle" data-scherm="controle" title="Achter de demo: diensten, datakwaliteit en data-aanwas">Datacontrole</a>
       <a href="#rm=14948" data-scherm="object" id="nav-object" class="rechts" title="Het overzicht van het laatst gekozen monument (eerst: de kerk van Elst)">Object</a>
@@ -109,10 +110,52 @@
     <section class="dossierlijst" id="dossier-lijst"></section>
   </template>
 
+  <template id="t-api">
+    <section class="hulp api">
+      <h1>De data zonder deze pagina</h1>
+      <p>Wat deze pagina toont, kun je ook meenemen: als bestand, als kaartlaag in je eigen GIS, of als één antwoord voor je eigen programma. Er staat nergens een kopie klaar. Elk bestand, elke kaartlaag en elk antwoord wordt op het moment van de vraag gemaakt uit dezelfde bronnen als de pagina.</p>
+
+      <h2>De kennisregistratie als kaartlaag (OGC API Features)</h2>
+      <p>Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening, op een adres dat QGIS en ArcGIS begrijpen. Elk object heeft in het veld <code>uri</code> zijn adres in de linked data.</p>
+      <p class="api-adres"><code id="api-adres"></code> <button type="button" class="knop" id="api-kopieer">kopieer het adres</button></p>
+      <ol>
+        <li>In QGIS: <strong>Laag</strong> → <strong>Laag toevoegen</strong> → <strong>WFS / OGC API - Features</strong>.</li>
+        <li>Klik <strong>Nieuw</strong>, geef een naam en plak het adres hierboven bij <strong>URL</strong>.</li>
+        <li>Klik <strong>Verbinden</strong> en kies een laag. QGIS haalt zelf de volgende pagina's op.</li>
+      </ol>
+      <table class="lagen" id="api-lagen"><tbody><tr><td class="laden">De lagen ophalen…</td></tr></tbody></table>
+      <h3>Voorbeelden</h3>
+      <ul id="api-voorbeelden"></ul>
+      <p class="bronregel">Filteren kan met een kaartvak (<code>bbox</code>), vrije tekst (<code>q</code>) en een eigenschap, bijvoorbeeld <code>gemeente</code>, <code>woonplaatsnaam</code> of <code>hoofdfunctie</code>. De volledige beschrijving staat in de <a id="api-openapi" target="_blank" rel="noopener">OpenAPI-beschrijving</a>. Achter het adres zit één module van ongeveer 240 regels (<code>ogc.js</code>) die elke vraag vertaalt naar één zoekvraag aan de Elastic-service <code>Erfgoed-ceo</code>.</p>
+
+      <h2>Wat speelt er op deze plek? (één API)</h2>
+      <p>Het overzicht van een monument of plek als één antwoord in JSON: de objecten in de kennisregistratie, de sleutels (rijksmonumentnummers, zaaknummers, naam, ligging) en wat de andere bronnen erover hebben. Het is dezelfde logica als het overzicht op deze pagina. In het antwoord staat ook hoe het gemaakt is: de stappen, en elke aanroep van een bron.</p>
+      <p class="api-adres"><code id="plek-adres"></code></p>
+      <ul id="plek-voorbeelden"></ul>
+      <form id="plekform" class="plekform">
+        <label for="plek-q">Probeer het hier:</label>
+        <input id="plek-q" type="search" placeholder="rijksmonumentnummer of naam, bv. 14948" value="14948">
+        <button type="submit" class="knop">Vraag het overzicht</button>
+      </form>
+      <div id="plek-uit" aria-live="polite"></div>
+      <p class="bronregel">Een antwoord kost een stuk of twintig aanroepen van de Linked Data Voorziening en komt binnen ongeveer een seconde. De Rijkscollectie doet niet mee: die is intern. Met <code>zonder=beeld,gemeente</code> sla je de beeldbank en de gemeente door de tijd over; met <code>curl=ja</code> staat bij elke aanroep de curl-opdracht.</p>
+
+      <h2>Downloads</h2>
+      <ul>
+        <li><strong>Zoekresultaat:</strong> boven de kolommen staan de knoppen <strong>CSV</strong> en <strong>GeoJSON</strong>. Probeer <a href="#zoek=tempels%20Elst">tempels Elst</a>.</li>
+        <li><strong>Monumenten in een gebied:</strong> bij een gezicht of werelderfgoed staan dezelfde knoppen voor alle monumenten op de kaart. Probeer <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a>.</li>
+        <li><strong>Overzicht van een monument of plek:</strong> de rapporten, boeken en passages als CSV, en de objecten op de plek als GeoJSON. Probeer <a href="#rm=14948">de kerk van Elst</a>.</li>
+        <li><strong>Kaartlagen:</strong> bij elke kaartlaag op het overzicht staat de hele laag als CSV, Shapefile of GeoJSON. Die komt rechtstreeks uit de kaartdienst van de RCE.</li>
+        <li><strong>Elke vraag in het paneel API-verkeer:</strong> klik een regel open. Bij SPARQL en bij de zoekdienst staat een knop om het antwoord als CSV te bewaren.</li>
+      </ul>
+      <p class="bronregel">GeoPackage levert de demo niet: de kaartdienst kent het formaat niet, en het is in een browser niet te maken. QGIS en ArcGIS openen GeoJSON en Shapefile direct en slaan een laag daarna op als GeoPackage.</p>
+    </section>
+  </template>
+
   <template id="t-hulp">
     <section class="hulp">
       <h1>Hulp</h1>
-      <p>Deze pagina laat zien wat de Linked Data Voorziening (LDV) van de RCE mogelijk maakt: één vraag aan alle bronnen, en alles over één plek bij elkaar. De pagina slaat zelf niets op en kopieert geen data: alles komt op het moment zelf uit de bron. Rechts, in het paneel <strong>API-verkeer</strong>, staat elke vraag die de pagina stelt.</p>
+      <p>Deze pagina laat zien hoe de voorkant van de Erfgoed Data Voorziening (EDV) van de RCE zou kunnen werken, op de data in de Linked Data Voorziening (LDV): één vraag aan alle bronnen, en alles over één plek bij elkaar. De pagina slaat zelf niets op en kopieert geen data: alles komt op het moment zelf uit de bron. Rechts, in het paneel <strong>API-verkeer</strong>, staat elke vraag die de pagina stelt.</p>
       <h2>Het werkt in drie stappen</h2>
       <ol>
         <li><strong>Zoek.</strong> Typ een naam of plaats, bijvoorbeeld <a href="#zoek=Maastricht">Maastricht</a> of <a href="#zoek=tempels%20Elst">tempels Elst</a>. De vraag gaat tegelijk naar negen bronnen; elke kolom is een bron.</li>
@@ -128,10 +171,13 @@
         <li><strong>Door de tijd:</strong> begin met <code>gemeente</code>, bijvoorbeeld <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a>: de pagina zoekt dan ook op de oude gemeentenamen.</li>
         <li><strong>Geen rijksmonument?</strong> Klik boven de kolommen op <strong>Alles over … in één overzicht</strong>. Dat werkt ook voor een archeologisch terrein, zoals <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a>.</li>
         <li><strong>Rapporten lezen:</strong> de knop <strong>open het rapport (DANS)</strong> opent de PDF op de pagina waar het zoekwoord het vaakst staat.</li>
+        <li><strong>Hoe wordt een monument doorzoekbaar?</strong> Op het overzicht van een rijksmonument staat het blok <strong>Van CEO naar één document</strong>; de knop onder de omschrijving springt ernaartoe. Links wat de kennisregistratie over het monument weet, verspreid over knopen; rechts het ene document waarin de zoekdienst zoekt, met per veld waar het vandaan komt. Begin bij <a href="#rm=14948">de kerk van Elst</a>.</li>
+        <li><strong>E-documenten, films en cd-roms:</strong> de bibliotheek kent alleen “boek” en “artikel”. Is een record een e-document, een film of een cd-rom, dan staat dat als label bij de treffer. Probeer <a href="#zoek=Keizerstraat%2035%20Utrecht">Keizerstraat 35 Utrecht</a> (twee e-documenten) of <a href="#rm=15211">de Westerkerk in Enkhuizen</a> (een film over de restauratie van de orgelkas). Het bestand zelf openen kan nog niet: de catalogus geeft er geen adres van.</li>
+        <li><strong>Meenemen:</strong> een zoekresultaat, een gebied of een overzicht bewaar je als CSV of GeoJSON met de knoppen <strong>Download</strong>. De kennisregistratie open je als kaartlaag in QGIS of ArcGIS via de OGC-API. Het overzicht van een monument of plek is er ook als één antwoord voor een eigen programma (<code>/api/plek</code>). Alles staat bij elkaar op <a href="#api">het scherm API</a>.</li>
         <li><strong>Voorbeelden:</strong> <a href="#voorbeelden">vijftien plekken</a> om mee te beginnen.</li>
       </ul>
       <h2>API-verkeer</h2>
-      <p>Elke regel is één vraag aan een bron: welke bron, hoe snel, hoeveel treffers. Klik op een regel voor de techniek: de URL, de vraag, het antwoord, en dezelfde vraag als <strong>curl</strong>-opdracht voor in een terminal.</p>
+      <p>Elke regel is één vraag aan een bron: welke bron, hoe snel, hoeveel treffers. Klik op een regel voor de techniek: de URL, de vraag, het antwoord, en dezelfde vraag als <strong>curl</strong>-opdracht voor in een terminal. Bij een vraag aan de linked data (SPARQL), de zoekdienst of de kaartdienst staat ook een knop om het antwoord als CSV te bewaren.</p>
       <h2>Meer</h2>
       <p><a href="#schaal">Hoeveel zit er in de bronnen?</a></p>
       <h2>Datacontrole</h2>

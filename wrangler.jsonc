@@ -1,12 +1,14 @@
-// Dezelfde Worker als site/wrangler.jsonc (ldv-demo), voor wie `npx wrangler deploy` in de hoofdmap start.
+// Dezelfde Worker als site/wrangler.jsonc (edv-demo), voor wie `npx wrangler deploy` in de hoofdmap start.
 // Zonder dit bestand maakt wrangler hier zelf een configuratie met alleen statische bestanden. Dat gaf op 3 december
 // een tweede Worker "demo": zonder inlog en zonder de proxyroutes (/api/dans gaf 404). Houd dit bestand gelijk aan
 // site/wrangler.jsonc; alleen de paden verschillen. Welke bestanden online komen bepaalt site/.assetsignore.
 // Secrets (niet in dit bestand): AUTH_USER, AUTH_PASS, TRIPLY_TOKEN. Zie site/README.md, "Online zetten".
 {
-  "name": "ldv-demo",
+  "name": "edv-demo",
   "main": "site/worker/worker.js",
   "compatibility_date": "2026-11-15",
+  // AsyncLocalStorage: een eigen logboek per aanroep van /api/plek (worker.js).
+  "compatibility_flags": ["nodejs_als"],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
