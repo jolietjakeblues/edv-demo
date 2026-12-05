@@ -87,7 +87,9 @@ het antwoord wordt omgezet naar GeoJSON.
 - **Openbaar**: `/ogc` staat in de Worker vóór de inlog (een GIS kan niet inloggen), alleen GET, met CORS open. De rest
   van de demo blijft achter de inlog. Het is een demo: het adres verdwijnt als de Worker uit gaat.
 - **In QGIS**: Laag → Laag toevoegen → WFS / OGC API - Features → Nieuw → het adres `https://<worker>/ogc`.
-  Niet in QGIS zelf getest; wel alle adressen met curl, lokaal en in `wrangler dev`.
+  Getest op 5 december met het online adres: QGIS opent de laag rijksmonumenten en haalt zelf de volgende pagina's op.
+  Voor een kaart eronder: in het paneel Browser onder XYZ-tegels dubbelklikken op OpenStreetMap, en die laag onder
+  de monumenten slepen. De andere vijf lagen zijn niet in QGIS geopend, wel met curl.
 - **Naast de OGC API van PDOK** (zie "Oude kaarten en OGC API"): PDOK heeft de INSPIRE-set met beschermde gebieden,
   met per object een eigen versiedatum. Deze laag komt uit de zoekprojectie op de linked data (zo vers als die projectie), met alle velden van de
   zoekprojectie, ook archeologie, en met de URI van elk object.
@@ -144,11 +146,17 @@ met 14 aanroepen (39 kB); met `zonder=beeld,gemeente` 18 onderdelen met 9 aanroe
 (3 rijksmonumenten, 15 onderzoeksgebieden, 2 keer werelderfgoed: de limes), 49 onderdelen, 20 aanroepen. Zes
 gelijktijdige aanroepen in `wrangler dev`: elk antwoord heeft zijn eigen aanroepen.
 
+Online gemeten op 5 december, zonder inlog: rijksmonument 14948 in 0,7 s; rijksmonument 13417 (Grote Kerk Dordrecht)
+20 objecten en 90 onderdelen uit 7 bronnen met 19 aanroepen in 0,4 s (73 kB); een punt in de binnenstad van Dordrecht
+(`lat=51.8143&lon=4.6583&straal=25`) 13 objecten, waaronder het beschermd gezicht. `/api/rk` blijft 401 en `/plek.js`
+gaat naar de inlog.
+
 Bekende punten:
 
 - **Rekentijd in de Worker**: een antwoord kost lokaal ruwweg 30 tot 50 ms rekentijd (grof gemeten, Windows telt in
-  stappen van 16 ms); het gratis Workers-abonnement geeft 10 ms per aanroep. Niet online getest. Geeft de Worker
-  een fout over rekentijd, dan helpt een betaald abonnement of `zonder=beeld,gemeente`.
+  stappen van 16 ms); het gratis Workers-abonnement geeft 10 ms per aanroep. Online (5 december) gaven twaalf
+  aanroepen achter elkaar allemaal 200; met veel verkeer tegelijk is het niet getest. Geeft de Worker een fout over
+  rekentijd (Cloudflare-fout 1102), dan helpt een betaald abonnement of `zonder=beeld,gemeente`.
 - **Grote antwoorden**: een plek met lange omschrijvingen is groot ("Dom Utrecht": 215 kB).
 - **Geen geometrie in het antwoord**: alleen de ligging als punt; het vlak staat achter de link `geojson` (OGC-API).
 
@@ -432,6 +440,7 @@ Online draait de demo als Cloudflare Worker op `edv-demo.<subdomein>.workers.dev
 - **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging; `/logout` meldt af. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
 - **Dezelfde proxyroutes als `server.mjs`**: `/api/rk` (Rijkscollectie, token als secret), `/api/dans/files`, `/api/dans/pdf/<id>`.
 - **`/api/plek` zonder inlog** (sinds 5 december): het overzicht van een monument, naam of punt als JSON, openbaar, alleen GET, met CORS open en zonder secrets (zie "Wat speelt er op deze plek"). Getest in `wrangler dev`: `/api/plek?rm=14948` geeft 200 zonder inlog, `/api/rk` blijft 401, `/plek.js` gaat naar de inlog.
+- **Online gezet op 5 december**: `npx wrangler deploy` meldt `edv-demo`, 24 bestanden; `/` gaat naar de inlog, `/ogc` en `/api/plek` antwoorden zonder inlog. De waarschuwing over Preview URLs hoort erbij: die staan bewust uit.
 - **De OGC-API zonder inlog** (sinds 5 december): `/ogc` en alles eronder is openbaar, alleen GET, met CORS open en zonder secrets (zie "Downloads en OGC-API"). Getest in `wrangler dev`: `/ogc` geeft 200, `/`, `/app.js` en `/ogc.js` gaan naar de inlog, `/api/rk` geeft 401.
 - **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
 - **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.

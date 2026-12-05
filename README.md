@@ -47,13 +47,14 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
   en zonder inlog. Dezelfde logica als het overzicht op de pagina; in het antwoord staan ook de stappen en elke
   aanroep van een bron. De interne Rijkscollectie doet niet mee.
 - In de demo: het scherm **API** (`#api`). Uitleg en metingen: [site/README.md](site/README.md).
+- Online gezet en getest op 5 december: beide adressen antwoorden zonder inlog, en QGIS opent de laag rijksmonumenten.
 
 ## Wat de demo nog niet kan
 
 - **GeoPackage**: de kaartdienst van de RCE levert het formaat niet en het is in een browser niet te maken. QGIS en
   ArcGIS openen GeoJSON en Shapefile en slaan een laag daarna op als GeoPackage.
-- **Online getest**: de OGC-API en `/api/plek` zijn lokaal en in `wrangler dev` getest, niet op het adres van de
-  Worker en niet in QGIS zelf.
+- **Belasting**: de OGC-API en `/api/plek` staan sinds 5 december online en zijn daar met losse aanroepen getest
+  (ook in QGIS), niet met veel verkeer tegelijk.
 
 ## In deze repository
 
