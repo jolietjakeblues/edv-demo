@@ -343,7 +343,17 @@ aangewezen) en "voorbeschermd". Stand 3 december in `rce/cho`: 63.133 rijksmonum
 - Een object zonder de status heet in de demo "Geen rijksmonument (juridische status)": grijs op de kaart, apart
   geteld in de buurt, met een waarschuwing op het overzicht (bijvoorbeeld `#rm=515288`).
 - De Elastic-service Erfgoed-ceo is een oudere lading dan `rce/cho` en telt 63.098 met de status. De pagina Schaal en
-  Data-aanwas tellen live met SPARQL (63.133); gebieden en de buurt tellen in Elastic.
+  Data-aanwas tellen live met SPARQL (63.133); gebieden, de buurt, de OGC-laag en het scherm API tellen in Elastic.
+- Het verschil van 35, per monument uitgezocht op 5 december (alle URI's met de status uit beide bronnen naast elkaar):
+  37 objecten zijn in `rce/cho` rijksmonument en staan in de zoekdienst nog als "voorbeschermd" (Lage Zwaluwe 13,
+  Nieuwe-Tonge 9, Puttershoek 8, Hansweert 6, Scherpenisse 1; rijksmonumentnummers 532567 tot 532609). In `rce/cho`
+  heeft bijvoorbeeld 532567 de inschrijfdatum 2 oktober 2026 en de registratiedatum 29 oktober; de zoekdienst heeft
+  nog de registratiedatum 18 februari. Omgekeerd zijn 2 objecten in `rce/cho` "geen rijksmonument" en in de zoekdienst
+  nog rijksmonument (34205 Staphorst, 4727 Amsterdam). 37 min 2 is 35. De zoekdienst is dus van vóór 29 oktober.
+- Het ligt niet aan de geometrie: alle 37 hebben er een. Wel hebben 18 van de 63.098 rijksmonumenten in de zoekdienst
+  geen geometrie; die tellen mee in de OGC-laag en komen daar als object zonder vlak.
+- Gevolg in de demo zolang de zoekdienst niet is bijgewerkt: die 37 staan niet in de OGC-laag en niet in de tellingen
+  per gebied, en hun overzicht (`#rm=532567`) waarschuwt dat de status geen "rijksmonument" is.
 
 ## In de buurt op de kaart (2 december)
 
