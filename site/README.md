@@ -17,7 +17,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 | SPARQL | `#sparql`, `#sparql=oeuvre:Dudok` | vijf klare vragen aan de kennisgraaf die de zoekdienst niet kan beantwoorden (zie "Vragen aan de kennisgraaf"): SPARQL op `rce/cho`, en bij de vijfde vraag ook één telling in Erfgoed-ceo |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
 | Schaal | `#schaal` | live tellingen: totalen van de Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
-| Datacontrole | `#controle`, `#status`, `#kwaliteit`, `#aanwas` | diensten en pipelines, datasets en bekende fouten, en de dagelijkse aanwas van `rce/cho` (zie "Datacontrole") |
+| Datacontrole | `#controle`, `#status`, `#kwaliteit`, `#aanwas`, `#velden` | diensten en pipelines, datasets en bekende fouten, de dagelijkse aanwas van `rce/cho`, en de datadictionary: klassen en velden per dataset (zie "Datacontrole") |
 
 Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 2000) als WMS over de kaart.
 
@@ -55,7 +55,7 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 2. **Kies een treffer**: elke treffer met een monumentnummer of een ligging heeft een knop **Bekijk overzicht**. In de kolom Kennisregistratie staan rijksmonumenten bovenaan (`voorkeur` in `bronnen.js`).
 3. **Overzicht**: één pagina per monument of plek, met de kaart, het register, de beeldbank, de Rijkscollectie, rapporten/boeken/passages (het dossier, ingebed, met "via welke sleutel"), gemeente door de tijd, beschermd gebied, in de buurt en de kaartlagen.
 
-- Menu: Zoeken, Voorbeelden, Hulp, **Datacontrole** (diensten, datakwaliteit en data-aanwas, zie hieronder), en rechts **Object** (het laatst geopende overzicht; eerst de kerk van Elst). De schaal staat onderaan de hulppagina.
+- Menu: Zoeken, Voorbeelden, Hulp, **Datacontrole** (diensten, datakwaliteit, data-aanwas en datadictionary, zie hieronder), en rechts **Object** (het laatst geopende overzicht; eerst de kerk van Elst). De schaal staat onderaan de hulppagina.
 - Het losse dossier (`#dossier=<naam>`) blijft voor plekken die geen rijksmonument zijn (De Groote Scheere); is de beste treffer een rijksmonument, dan gaat de pagina door naar het overzicht van dat monument.
 - **Rijkscollectie op het overzicht**: een eigen blok, gezocht op naam (de Rijkscollectie hangt niet aan een monument). De zoekvraag komt uit `voorbeelden.json` (veld `rk`), anders de naam en plaats van het monument, anders de laatste zoekvraag; ze staat in een invulveld en is aan te passen. Nieuwe Kerk Delft: 13 werken.
 - **Kaart: één laag tegelijk.** De landschapsschuif en een oude kaart sluiten elkaar uit (twee kaarten over elkaar leest niemand). De zeekaarten van de GeoServer verschijnen alleen in hun eigen gebied; een egaal proefbeeld telt niet als kaart.
@@ -748,9 +748,9 @@ npx wrangler deploy
 
 **Deployen vanuit de hoofdmap (3 december).** `npx wrangler deploy` in `C:\AI\demo` in plaats van `C:\AI\demo\site` maakte zelf een `wrangler.jsonc` met alleen statische bestanden. Het gevolg was een tweede Worker, `demo.<subdomein>.workers.dev`: de nieuwe pagina's, maar zonder inlog en zonder proxyroutes. Daar gaf een DANS-rapport "HTTP 404" en bleef de Rijkscollectie leeg. Het bestand in de hoofdmap beschrijft nu dezelfde Worker `edv-demo` (met `main` en `run_worker_first`), dus deployen kan vanuit beide mappen. Controle na een deploy: wrangler meldt `edv-demo`, en het adres vraagt om in te loggen. De Worker `demo` kan weg met `npx wrangler delete --name demo`.
 
-## Datacontrole: diensten, datakwaliteit en data-aanwas (`status.js`, `aanwas.js`, 3 december)
+## Datacontrole: diensten, datakwaliteit, data-aanwas en datadictionary (`status.js`, `aanwas.js`, `velden.js`, 3 december)
 
-Sinds 3 december een eigen onderdeel in het menu, met drie pagina's als tabbladen. Het neemt de aanpak over van twee
+Sinds 3 december een eigen onderdeel in het menu, met vier pagina's als tabbladen (de datadictionary sinds 7 december). Het neemt de aanpak over van twee
 eigen projecten:
 
 - de **Databeheer Cockpit LDV** (`C:\AI\projects\databeheer-cockpit-ldv`, github.com/jolietjakeblues/databeheer-cockpit-ldv):
@@ -763,7 +763,7 @@ met de curl-opdracht; "opnieuw meten" doet alles opnieuw. Oordeel per regel: in 
 info. Een meting die niet lukt door de controle zelf (bijvoorbeeld de limiet van GitHub) is "info: onbekend", geen fout:
 dat zegt niets over de dienst (zelfde regel als de cockpit).
 
-- **`#controle`**: de ingang, met de drie pagina's in gewone woorden.
+- **`#controle`**: de ingang, met de vier pagina's in gewone woorden.
 - **`#status`, Diensten** (28 metingen, minder dan 1 s):
   - de acht Elastic-services: draait de service (TriplyDB-services-API), loopt hij achter op zijn dataset
     (`outOfSync`), wanneer geladen, aantal documenten en duur van een telling (de Rijkscollectie via de proxy);
@@ -798,6 +798,38 @@ dat zegt niets over de dienst (zelfde regel als de cockpit).
   - de tien grootste veranderingen over alle tellingen;
   - per dag hoeveel tellingen veranderden (een dag zonder meting heeft geen staaf);
   - alle tellingen, ingeklapt; links naar het dashboard van de monitor en naar `rce/diff-cho`.
+- **`#velden`, Datadictionary** (`velden.js`, sinds 7 december): welke soorten objecten heeft een dataset, en welke
+  velden heeft elke soort? Niets is vastgelegd; de pagina vraagt het aan de Speedy-ingang van de dataset zelf.
+  Aanleiding: de vraag van Huib van Alphen of er per dataset een datadictionary is (die is er niet in de LDV; het
+  tabblad Schema van `rce/Muurschilderingen` is leeg).
+  - Kiezen: de negen bronnen van de demo, de zes zoekprojecties, of een andere dataset van de LDV (`account/dataset`
+    in het invulveld). De Rijkscollectie ontbreekt: die is intern.
+  - `#velden=<account/dataset>`: de klassen per named graph met het aantal objecten
+    (`SELECT ?g ?c (COUNT(?s) AS ?n) WHERE { GRAPH ?g { ?s a ?c } } GROUP BY ?g ?c`). `rce/Muurschilderingen`: 0,1 s;
+    `rce/cho`: ongeveer 25 s (29 graphs, 158 klassen).
+  - Een klik op een klasse haalt de velden: per eigenschap bij hoeveel objecten hij gevuld is (aantal, percentage en
+    een balkje), het gemiddelde aantal waarden als dat meer dan één is, wat voor waarde erin staat (afgeleid uit het
+    voorbeeld) en één voorbeeld. De klasse, de eigenschap en een voorbeeld dat een IRI is, zijn links; er is ook een
+    link naar de objecten in de LDV. De klasse komt in het adres (`#velden=<dataset>|<klasse-IRI>`), dus een veldenlijst
+    is door te sturen.
+  - Tot 100.000 objecten telt de pagina de hele klasse. Daarboven een steekproef van vijf blokken van 1.000, gelijk
+    gespreid over de klasse (`OFFSET`): een telling over alle 3,3 miljoen kennisregistraties geeft na een minuut een
+    time-out, en de eerste 5.000 zijn allemaal van één soort (6 van de 15 velden). Gespreid: 8 s. Een veld dat zelden
+    gevuld is, kan in de steekproef ontbreken; dat staat erbij.
+  - De velden zijn geteld binnen de graph van de klasse. Een eigenschap van hetzelfde object in een andere graph
+    staat dus bij die graph, niet hier.
+  - Label en definitie: heeft de dataset zelf een `rdfs:label`/`skos:prefLabel` of `skos:definition`/`rdfs:comment`
+    bij de eigenschap, dan staat die erbij (Nederlands gaat voor). In `rce/cho` is dat de CEO-ontologie.
+  - Een dataset zonder klassen (een zoekprojectie: elk document is één platte lijst velden) krijgt meteen de velden,
+    geteld in de eerste 5.000 documenten.
+  - **Muurschilderingen: veldnamen uit de invoer** (`velden-muur.json`). In de linked data staat bij een veld alleen de
+    eigenschap (`sdo:artworkSurface`), niet hoe het in de invoer heet ("grondlaag") en wat erin hoort. Dat staat in de
+    invoertemplates van het bronsysteem (Omeka S, `muurschilderingendatabase.nl/api/resource_templates`). Die API geeft
+    geen CORS-koppen, dus `scripts/maak_velden_muur.py` legt de templates vast: per klasse per eigenschap de veldnaam,
+    de instructie en of het veld verplicht is (10 klassen, 4 tot 28 velden). De pagina zet ze bij de live telling, en
+    meldt welke velden wel in de invoer staan maar bij geen enkel object gevuld zijn. Opnieuw maken na een wijziging
+    van de templates: `python scripts/maak_velden_muur.py` vanuit de map `site`. Ontbreekt het bestand, dan toont de
+    pagina alleen de eigenschappen.
   De monitor vergelijkt tellingen, geen losse triples. De reeks begint op 23 november 2026.
 
 Stand 3 december (meting van 2 december): 8 meetdagen, geen meting op 28 november en 1 december; de klasse
@@ -881,6 +913,8 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | `tijd.js` | gemeente door de tijd: zoekset, punt door de tijd, grens tekenen |
 | `status.js` | datacontrole: de ingang `#controle`, de tabbladen, `#status` (diensten en pipelines) en `#kwaliteit` (datasets, catalogus, bekende fouten) |
 | `aanwas.js` | datacontrole: `#aanwas`, de dagtellingen van `rce/cho` uit de CHO Diff Monitor (`rce/diff-cho`) |
+| `velden.js` | datacontrole: `#velden`, de datadictionary: klassen per graph en velden per klasse, live uit de SPARQL-ingang van een dataset |
+| `velden-muur.json`, `scripts/maak_velden_muur.py` | de veldnamen en invoerinstructies van de muurschilderingendatabase (uit de Omeka-templates), en het script dat het bestand maakt |
 | `dans.js` | een DANS-rapport openen op de pagina met het zoekwoord |
 | `zoek.js` | zoeken in trappen per bron, en de nummerketen (nummer, in de buurt, naam) |
 | `dossier.js` | het dossier op de pagina: tekent het overzicht dat `plek.js` samenstelt |

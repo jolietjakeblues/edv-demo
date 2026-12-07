@@ -1,0 +1,671 @@
+{
+ "bron": "https://muurschilderingendatabase.nl/api/resource_templates",
+ "gemaakt": "2026-12-07",
+ "klassen": {
+  "https://schema.org/Map": {
+   "naam": "Plattegrond",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "titel van de plattegrond",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/references": {
+     "naam": "gerelateerd gebouw",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://www.europeana.eu/schemas/edm/isShownAt": {
+     "naam": "Webpagina waarop afbeelding getoond wordt",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://www.europeana.eu/schemas/edm/isShownBy": {
+     "naam": "url van het afbeeldingsbestand",
+     "uitleg": "",
+     "verplicht": false
+    }
+   }
+  },
+  "http://purl.org/dc/dcmitype/Image": {
+   "naam": "Afbeelding",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "titel van de foto",
+     "uitleg": "bijvoorbeeld: naam schildering en jaar waarin deze gefotografeerd is",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "te gebruiken bij bijzonderheden",
+     "verplicht": false
+    },
+    "http://www.europeana.eu/schemas/edm/isShownAt": {
+     "naam": "webpagina waarop afbeelding getoond wordt",
+     "uitleg": "liefst een permalink of een concept uri",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/created": {
+     "naam": "jaar waarin de foto gemaakt is",
+     "uitleg": "jaar alleen is voldoende",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/type": {
+     "naam": "type afbeelding",
+     "uitleg": "meerdere waardes mogelijk",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/creator": {
+     "naam": "maker",
+     "uitleg": "naam van de fotograaf",
+     "verplicht": false
+    }
+   }
+  },
+  "http://purl.org/dc/terms/BibliographicResource": {
+   "naam": "Bron",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "Title",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/creator": {
+     "naam": "Creator",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/issued": {
+     "naam": "Date Issued",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/abstract": {
+     "naam": "Abstract",
+     "uitleg": "Korte samenvatting, kernwoorden over deze bron",
+     "verplicht": false
+    },
+    "http://www.w3.org/2002/07/owl#sameAs": {
+     "naam": "sameAs",
+     "uitleg": "Permanente id/ permalink / persistent id (pid) van beschikbare online bron, bv Delpher, DBNL.",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/publisher": {
+     "naam": "Publisher",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/bibliographicCitation": {
+     "naam": "Bibliographic Citation",
+     "uitleg": "Tussenvoegsel Achternaam, voorletters (jaartal). Titel. Uitgever.",
+     "verplicht": false
+    }
+   }
+  },
+  "https://www.goudatijdmachine.nl/def#Gebouw": {
+   "naam": "Gebouw",
+   "velden": {
+    "http://purl.org/dc/terms/identifier": {
+     "naam": "Uniek ID",
+     "uitleg": "'RM' + rijksmonumentnummer voor rijksmonumenten; 'BAG' + Bag pand id voor overige gebouwen",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/type": {
+     "naam": "oorspronkelijke functie",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://linkeddata.cultureelerfgoed.nl/def/ceo#rijksmonumentnummer": {
+     "naam": "Rijksmonumentnummer",
+     "uitleg": "Rijksmonumentnummer",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/title": {
+     "naam": "naam gebouw",
+     "uitleg": "gebouwnaam, plaatsnaam",
+     "verplicht": false
+    },
+    "https://linkeddata.cultureelerfgoed.nl/def/ceo#woonplaatsnaam": {
+     "naam": "plaatsnaam",
+     "uitleg": "plaats waarin het gebouw ligt",
+     "verplicht": false
+    },
+    "https://schema.org/sameAs": {
+     "naam": "dit gebouw elders, url of uri",
+     "uitleg": "url of uri naar bijvoorbeeld Wikidata, Rijksmonumentenregister",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "algemene beschrijving van de muurschilderingen",
+     "verplicht": false
+    },
+    "https://schema.org/isPartOf": {
+     "naam": "onderdeel van",
+     "uitleg": "voor forten",
+     "verplicht": false
+    },
+    "https://schema.org/event": {
+     "naam": "gebeurtenis",
+     "uitleg": "gebeurtenis geassocieerd met dit gebouw (bv. 'bezetting WO2')",
+     "verplicht": false
+    },
+    "https://linkeddata.cultureelerfgoed.nl/def/ceo#heeftHuidigeFunctie": {
+     "naam": "functie",
+     "uitleg": "heeft huidige functie",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#typeVerwarming": {
+     "naam": "verwarming",
+     "uitleg": "type verwarming",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#typeVerwarmingSinds": {
+     "naam": "type verwarming sinds",
+     "uitleg": "jaartal",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#bouwgeschiedenis": {
+     "naam": "bouwgeschiedenis",
+     "uitleg": "korte bouwgeschiedenis",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#restauratiegeschiedenis": {
+     "naam": "restauratiegeschiedenis",
+     "uitleg": "restauraties en jaartallen",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#schadegeschiedenis": {
+     "naam": "schadegeschiedenis",
+     "uitleg": "gebeurtenissen en jaartallen, bv brand schip en toren 1638",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/isReferencedBy": {
+     "naam": "gebouw beschreven in bronnen",
+     "uitleg": "in welke bronnen wordt het gebouw beschreven",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/source": {
+     "naam": "bron gegevens gebouw (gegevens item uit bron vnl.)",
+     "uitleg": "verwijzing naar specifieke bron voor gegevens gebruikt in dit item",
+     "verplicht": false
+    }
+   }
+  },
+  "https://schema.org/Review": {
+   "naam": "Waardering",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "Title",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://schema.org/reviewBody": {
+     "naam": "beoordeling staat / conditie",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/references": {
+     "naam": "identifier beoordeeld object",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/created": {
+     "naam": "datum beoordeling",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://schema.org/author": {
+     "naam": "auteur beoordeling",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#cultureleWaardestelling": {
+     "naam": "Culturele waardestelling",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#beoordeling": {
+     "naam": "Beoordeling staat-conditie",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#aanbeveling": {
+     "naam": "aanbeveling restauratie / consolidatie",
+     "uitleg": "",
+     "verplicht": false
+    }
+   }
+  },
+  "https://schema.org/Painting": {
+   "naam": "Muurschildering",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "titel van het werk",
+     "uitleg": "geef het een specifieke titel; met het idee dat je aan de hand van de titel het item kunt identificeren.",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "een algemene beschrijving van de soorten muurschildering(en), welke periode, wat is er afgebeeld",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/type": {
+     "naam": "categorie schildering",
+     "uitleg": "maak een keuze uit:",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/identifier": {
+     "naam": "uniek id",
+     "uitleg": "de identifier van de muurschildering. gebruik het gebouwid + 'MU' of ‘BAG’+ nummer. logischerwijs begint de nummering bij 1 en is die oplopend bij meerdere schilderingen.",
+     "verplicht": false
+    },
+    "https://schema.org/location": {
+     "naam": "gebouw waarin muurschildering zich bevindt",
+     "uitleg": "klik op items, kies het gebouw",
+     "verplicht": false
+    },
+    "https://schema.org/position": {
+     "naam": "positieaanduiding op plattegrond",
+     "uitleg": "indien er een plattegrond is waarop de muurschilderingen zijn aangegeven, vul hier het nummer of kenmerk in",
+     "verplicht": false
+    },
+    "https://schema.org/isPartOf": {
+     "naam": "onderdeel van ruimte of grotere schildering",
+     "uitleg": "indien van toepassing bijvoorbeeld ‘kruiswegstatie’",
+     "verplicht": false
+    },
+    "https://linkeddata.cultureelerfgoed.nl/def/ceo#locatieomschrijving": {
+     "naam": "specificering locatie",
+     "uitleg": "locatieaanduiding nader bepalen, bijvoorbeeld: eerste travee schip.",
+     "verplicht": false
+    },
+    "https://omeka.phpetra.nl/ns/mural#orientatie": {
+     "naam": "orientatie - nozw",
+     "uitleg": "maak een keuze",
+     "verplicht": false
+    },
+    "https://schema.org/spatial": {
+     "naam": "interieur of exterieur",
+     "uitleg": "maak een keuze",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/creator": {
+     "naam": "vervaardiger",
+     "uitleg": "kies uit items",
+     "verplicht": false
+    },
+    "https://schema.org/text": {
+     "naam": "tekst op schildering, of 'gesigneerd'",
+     "uitleg": "is werk gesigneerd, welke tekst staat op het werk?",
+     "verplicht": false
+    },
+    "http://semanticweb.cs.vu.nl/2009/11/sem/hasEarliestBeginTimeStamp": {
+     "naam": "vroegst mogelijke jaar",
+     "uitleg": "jaartal jjjj van de vroegst mogelijke vervaardigingsdatum, bv '1300' als het werk in het eerste kwart van de 14e eeuw is vervaardigd",
+     "verplicht": false
+    },
+    "http://semanticweb.cs.vu.nl/2009/11/sem/hasLatestEndTimeStamp": {
+     "naam": "laatst mogelijke jaar",
+     "uitleg": "jaartal jjjj van de laatst mogelijke vervaardigingsdatum, '1325' als het werk in het eerste kwart van de 14e eeuw is vervaardigd",
+     "verplicht": false
+    },
+    "https://schema.org/temporal": {
+     "naam": "opmerking bij datering",
+     "uitleg": "eventuele extra informatie over datering",
+     "verplicht": false
+    },
+    "https://schema.org/genre": {
+     "naam": "motief",
+     "uitleg": "kies één van de volgende termen:",
+     "verplicht": false
+    },
+    "https://schema.org/about": {
+     "naam": "motief thema",
+     "uitleg": "Specificeer: allegorie / personen en wezens / verhalend. alleen wikidata uris bij URI, term bij Label.",
+     "verplicht": false
+    },
+    "https://schema.org/pattern": {
+     "naam": "motief ornamentiek",
+     "uitleg": "Dit veld is om het volgende te specificeren: ornamentiek. Zoek term in AAT. Meer hierover in de handleiding.",
+     "verplicht": false
+    },
+    "https://schema.org/hasPart": {
+     "naam": "motief tekens",
+     "uitleg": "als motief teken: maak een keuze",
+     "verplicht": false
+    },
+    "https://schema.org/height": {
+     "naam": "hoogte",
+     "uitleg": "in cm",
+     "verplicht": false
+    },
+    "https://schema.org/width": {
+     "naam": "breedte",
+     "uitleg": "in cm",
+     "verplicht": false
+    },
+    "https://schema.org/material": {
+     "naam": "constructie (waar de muur uit bestaat)",
+     "uitleg": "maak een keuze",
+     "verplicht": false
+    },
+    "https://schema.org/actionProcess": {
+     "naam": "gebruikte procedés en technieken",
+     "uitleg": "maak een keuze",
+     "verplicht": false
+    },
+    "https://schema.org/artworkSurface": {
+     "naam": "grondlaag",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://schema.org/artMedium": {
+     "naam": "gebruikt materiaal (bindmiddelen, verf, potlood etc.)",
+     "uitleg": "Meerdere items mogelijk, gebruik cht of aat termen als die er zijn",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/source": {
+     "naam": "bron gegevens muurschildering (gegevens item uit bron vnl.)",
+     "uitleg": "verwijzing naar de bron waarop meeste gegevens zijn gebaseerd",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/isReferencedBy": {
+     "naam": "muurschildering beschreven in bronnen",
+     "uitleg": "welke bronnen beschrijven ook deze muurschildering?",
+     "verplicht": false
+    },
+    "https://schema.org/sameAs": {
+     "naam": "dit werk elders",
+     "uitleg": "een (het liefst) PID naar een online beschrijving van het werk, bv naar het werk op de site van de RKD",
+     "verplicht": false
+    }
+   }
+  },
+  "https://muurschilderingendatabase.nl/ns/con/ConditionAssessment": {
+   "naam": "Conditie Beoordeling",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "titel",
+     "uitleg": "liefst met id werk en jaar beoordeling in de titel, bv. 'Conditierapport RM1234MU2 2026'",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "beschrijf hier eventueel bijzonderheden uitvoeriger",
+     "verplicht": false
+    },
+    "https://schema.org/observationAbout": {
+     "naam": "muurschildering id",
+     "uitleg": "zoek de muurschildering die beoordeeld wordt",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/advisedNextAssessment": {
+     "naam": "volgende inspectie",
+     "uitleg": "het jaar waarvòòr een volgende schouw wordt aanbevolen, bv. '2036'",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/damageCausedBy": {
+     "naam": "oorzaak schade",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/extentConcept": {
+     "naam": "omvang concept",
+     "uitleg": "mag tekst zijn, zoals 'gehele concept aanwezig', maar ook een getal om het percentage mee aan te duiden",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/extentOriginalWork": {
+     "naam": "omvang origineel werk",
+     "uitleg": "de mate waarin het originele werk nog aanwezig is - gebruik tekst of een getal om het percentage mee aan te duiden",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/extentRetouches": {
+     "naam": "omvang retouches",
+     "uitleg": "de mate waarin retouches aanwezig zijn - gebruik tekst of een getal om het percentage mee aan te duiden",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/assessedDamage": {
+     "naam": "vastgestelde schade",
+     "uitleg": "bijvoorbeeld 'onthechting' of 'scheuren' - gebruik een CHT term indien beschikbaar",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/assessedRecurrentDamage": {
+     "naam": "vastgestelde terugkerende schade",
+     "uitleg": "",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/assessedTreatment": {
+     "naam": "vastgestelde behandelingen",
+     "uitleg": "bij (eerdere) restauraties gebruikte materialen, procedés of technieken als 'strappo' of 'verf' - gebruik CHT term indien beschikbaar",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/inBadCondition": {
+     "naam": "in slechte conditie",
+     "uitleg": "de onderdelen die in slechte conditie verkeren (kies laag of gebruik een CHT term)",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/inModerateCondition": {
+     "naam": "in matige conditie",
+     "uitleg": "de onderdelen die in matige conditie verkeren (kies laag of gebruik een CHT term)",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/inFairCondition": {
+     "naam": "in redelijke conditie",
+     "uitleg": "de onderdelen die in redelijke conditie verkeren (kies laag of gebruik een CHT term)",
+     "verplicht": false
+    },
+    "https://muurschilderingendatabase.nl/ns/con/inGoodCondition": {
+     "naam": "in goede conditie",
+     "uitleg": "de onderdelen die in goede conditie verkeren (kies laag of gebruik een CHT term)",
+     "verplicht": false
+    },
+    "https://schema.org/author": {
+     "naam": "auteur van dit rapport",
+     "uitleg": "de auteur van deze beoordeling",
+     "verplicht": false
+    },
+    "https://schema.org/measurementTechnique": {
+     "naam": "wijze van vaststelling",
+     "uitleg": "Is de schade vastgesteld vanaf de steiger / na werkzaamheden of vanaf de grond? Dit laatste impliceert dat de vaststelling mogelijk niet gezien of niet geheel correct is vastgesteld.",
+     "verplicht": false
+    },
+    "https://schema.org/observationDate": {
+     "naam": "observatiedatum",
+     "uitleg": "datum waarop de observaties gedaan zijn",
+     "verplicht": false
+    }
+   }
+  },
+  "https://muurschilderingendatabase.nl/ns/con/Restauration": {
+   "naam": "Conservering- en Restauratiegeschiedenis",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "titel",
+     "uitleg": "met activiteit, naam gebouw, jaar (in deze volgorde)",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "beschrijving van de activiteit",
+     "verplicht": false
+    },
+    "https://schema.org/location": {
+     "naam": "het gebouw",
+     "uitleg": "kies het gebouw uit de items",
+     "verplicht": false
+    },
+    "https://schema.org/startDate": {
+     "naam": "start datum",
+     "uitleg": "jaar en eventueel maand en dag van de start van de activiteit",
+     "verplicht": false
+    },
+    "https://schema.org/endDate": {
+     "naam": "eind datum",
+     "uitleg": "jaar en eventueel maand en dag van het eind van de activiteit",
+     "verplicht": false
+    },
+    "https://schema.org/object": {
+     "naam": "muurschildering waaraan gewerkt is",
+     "uitleg": "kies de muurschildering uit items",
+     "verplicht": false
+    },
+    "https://schema.org/agent": {
+     "naam": "actor",
+     "uitleg": "kies de actor uit items",
+     "verplicht": false
+    },
+    "https://schema.org/actionProcess": {
+     "naam": "gebruikte techniek of procede",
+     "uitleg": "liefst CHT of AAT term",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/isReferencedBy": {
+     "naam": "rapport van activiteit",
+     "uitleg": "URI naar permalink rapport bij DANS of elders",
+     "verplicht": false
+    }
+   }
+  },
+  "https://schema.org/Person": {
+   "naam": "Personen en Organisaties",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "voor- en achternaam",
+     "uitleg": "meestvoorkomende naam",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "bijvoorbeeld monumentaal schilder, kunstenaar en / of restaurator",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#givenName": {
+     "naam": "een of meer voornamen",
+     "uitleg": "alle voornamen of naamsvarianten waaronder persoon bekend is",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#initials": {
+     "naam": "initialen",
+     "uitleg": "initialen",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#surnamePrefix": {
+     "naam": "tussenvoegsel",
+     "uitleg": "tussenvoegsel, bijvoorbeeld: van de",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#baseSurname": {
+     "naam": "achternaam",
+     "uitleg": "achternaam",
+     "verplicht": false
+    },
+    "https://schema.org/birthDate": {
+     "naam": "geboortedatum",
+     "uitleg": "geboortedatum",
+     "verplicht": false
+    },
+    "https://schema.org/deathDate": {
+     "naam": "datum van overlijden",
+     "uitleg": "datum van overlijden",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/type": {
+     "naam": "type",
+     "uitleg": "kunstenaar of restaurator",
+     "verplicht": false
+    },
+    "https://schema.org/hasOccupation": {
+     "naam": "beroep",
+     "uitleg": "eventueel beroep of organisatie specificeren (AAT of CHT)",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/source": {
+     "naam": "bron",
+     "uitleg": "referentie naar de bron waarin persoon vermeld wordt",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/isReferencedBy": {
+     "naam": "andere bronnen",
+     "uitleg": "andere bronnen met betrekking tot persoon / organisatie",
+     "verplicht": false
+    },
+    "https://schema.org/sameAs": {
+     "naam": "komt overeen",
+     "uitleg": "persoon bij RKDArtists (permalink) en / of Wikidata",
+     "verplicht": false
+    }
+   }
+  },
+  "https://schema.org/Organization": {
+   "naam": "Personen en Organisaties",
+   "velden": {
+    "http://purl.org/dc/terms/title": {
+     "naam": "voor- en achternaam",
+     "uitleg": "meestvoorkomende naam",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/description": {
+     "naam": "beschrijving",
+     "uitleg": "bijvoorbeeld monumentaal schilder, kunstenaar en / of restaurator",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#givenName": {
+     "naam": "een of meer voornamen",
+     "uitleg": "alle voornamen of naamsvarianten waaronder persoon bekend is",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#initials": {
+     "naam": "initialen",
+     "uitleg": "initialen",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#surnamePrefix": {
+     "naam": "tussenvoegsel",
+     "uitleg": "tussenvoegsel, bijvoorbeeld: van de",
+     "verplicht": false
+    },
+    "https://w3id.org/pnv#baseSurname": {
+     "naam": "achternaam",
+     "uitleg": "achternaam",
+     "verplicht": false
+    },
+    "https://schema.org/birthDate": {
+     "naam": "geboortedatum",
+     "uitleg": "geboortedatum",
+     "verplicht": false
+    },
+    "https://schema.org/deathDate": {
+     "naam": "datum van overlijden",
+     "uitleg": "datum van overlijden",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/type": {
+     "naam": "type",
+     "uitleg": "kunstenaar of restaurator",
+     "verplicht": false
+    },
+    "https://schema.org/hasOccupation": {
+     "naam": "beroep",
+     "uitleg": "eventueel beroep of organisatie specificeren (AAT of CHT)",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/source": {
+     "naam": "bron",
+     "uitleg": "referentie naar de bron waarin persoon vermeld wordt",
+     "verplicht": false
+    },
+    "http://purl.org/dc/terms/isReferencedBy": {
+     "naam": "andere bronnen",
+     "uitleg": "andere bronnen met betrekking tot persoon / organisatie",
+     "verplicht": false
+    },
+    "https://schema.org/sameAs": {
+     "naam": "komt overeen",
+     "uitleg": "persoon bij RKDArtists (permalink) en / of Wikidata",
+     "verplicht": false
+    }
+   }
+  }
+ }
+}

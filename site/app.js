@@ -9,6 +9,7 @@ import { tegels, viewerUrl, kaartenOp, tegelOp } from './oude-kaarten.js';
 import { call } from './api.js';
 import { toonStatus, toonKwaliteit, toonControle } from './status.js';
 import { toonAanwas } from './aanwas.js';
+import { toonVelden } from './velden.js';
 import { openDans } from './dans.js';
 import { zoekSoepel } from './zoek.js';
 import { toonDossier } from './dossier.js';
@@ -1431,7 +1432,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   const [scherm, waarde] = h.includes('=') ? [h.slice(0, h.indexOf('=')), h.slice(h.indexOf('=') + 1)] : [h, ''];
   const objectscherm = ['rm', 'vondst', 'plek'].includes(scherm);
-  const controle = ['controle', 'status', 'kwaliteit', 'aanwas'].includes(scherm);
+  const controle = ['controle', 'status', 'kwaliteit', 'aanwas', 'velden'].includes(scherm);
   window.scrollTo(0, 0); $('scherm').scrollTo(0, 0); // elk scherm begint bovenaan (op een breed scherm schuift het resultaat zelf)
   document.querySelectorAll('.kop nav a').forEach(a => a.classList.toggle('actief', a.dataset.scherm === (objectscherm ? 'object' : controle ? 'controle' : scherm || 'zoek')));
   if (objectscherm) onthoudObject(`#${scherm}=${waarde}`);
@@ -1444,11 +1445,12 @@ function route() {
   if (scherm === 'api') return toonApi();
   // Vragen aan de kennisgraaf: vijf klare SPARQL-vragen die de zoekdienst niet kan beantwoorden (vragen.js).
   if (scherm === 'sparql') return toonSparql($('scherm'), waarde);
-  // Datacontrole (menu): de ingang, diensten, datakwaliteit en data-aanwas (status.js, aanwas.js).
+  // Datacontrole (menu): de ingang, diensten, datakwaliteit, data-aanwas en de datadictionary (status.js, aanwas.js, velden.js).
   if (scherm === 'controle') return toonControle($('scherm'));
   if (scherm === 'status') return toonStatus($('scherm'));
   if (scherm === 'kwaliteit') return toonKwaliteit($('scherm'));
   if (scherm === 'aanwas') return toonAanwas($('scherm'));
+  if (scherm === 'velden') return toonVelden($('scherm'), waarde);
   if (scherm === 'schaal') return toonSchaal();
   // "#zoek=" zonder vraag is het lege scherm (na Reset); zonder hash begint de demo met Elst.
   return toonZoek(scherm === 'zoek' && waarde ? waarde : h === 'zoek=' ? '' : 'tempels Elst');

@@ -13,6 +13,16 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ### Nieuw
 
+- **Datacontrole, Datadictionary** (`#velden`, `site/velden.js`): een vierde tabblad. Kies een dataset en zie per
+  named graph de klassen met het aantal objecten; een klik op een klasse geeft de velden, met per veld bij hoeveel
+  objecten het gevuld is, wat voor waarde erin staat en een voorbeeld. Alles live uit de SPARQL-ingang van de
+  dataset, elke klasse, elk veld en elk voorbeeld is een link, en de klasse staat in het adres
+  (`#velden=rce/Muurschilderingen|https://schema.org/Painting`). Grote klassen (meer dan 100.000 objecten) in een
+  gespreide steekproef van 5.000. Voor de negen bronnen van de demo, de zes zoekprojecties en elke andere openbare
+  dataset van de LDV. Bij `rce/cho` staan het label en de definitie uit de CEO-ontologie erbij; bij de
+  muurschilderingen de veldnaam en de invoerinstructie uit de templates van het bronsysteem
+  (`site/velden-muur.json`, gemaakt door `site/scripts/maak_velden_muur.py`). Aanleiding: de vraag van Huib van
+  Alphen of er per dataset een datadictionary is.
 - **Vondsten bij het onderzoek**: het overzicht van een monument of plek toont bij een rapport met een zaaknummer
   ook de vondsten en grondsporen van dat onderzoek (uit Archis, in `rce/cho`): rapport → zaaknummer →
   onderzoeksgebied → vondstlocatie → vondsten. Ook in `/api/plek`, als `vondstenBijOnderzoek`. Het werkt waar

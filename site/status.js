@@ -1,6 +1,6 @@
 // Datacontrole (menu): #controle (de ingang), #status (diensten: werken de API's en de pipelines?), #kwaliteit (bekende
-// fouten in de data, de datasets en de catalogus, live geteld) en #aanwas (aanwas.js: wat komt erbij in rce/cho, uit de
-// CHO Diff Monitor). Zelfde opzet als de Databeheer Cockpit LDV (C:\AI\projects\databeheer-cockpit-ldv): per regel een
+// fouten in de data, de datasets en de catalogus, live geteld), #aanwas (aanwas.js: wat komt erbij in rce/cho, uit de
+// CHO Diff Monitor) en #velden (velden.js: de datadictionary, welke klassen en velden heeft een dataset). Zelfde opzet als de Databeheer Cockpit LDV (C:\AI\projects\databeheer-cockpit-ldv): per regel een
 // meting, een oordeel en een toelichting. Elke meting loopt via call() en staat dus ook in het paneel API-verkeer.
 import { call, elastic, sparql, LDV, GEO } from './api.js';
 import { BRONNEN } from './bronnen.js';
@@ -43,11 +43,12 @@ function tabel(titel, uitleg, regels) {
   return { sectie, klaar: Promise.all(runs) };
 }
 
-// De drie pagina's van de datacontrole, als tabbladen boven elke pagina.
+// De vier pagina's van de datacontrole, als tabbladen boven elke pagina.
 const CONTROLE = [
   ['status', 'Diensten', 'Werken alle API’s, zoekdiensten, geodiensten en de pipelines die de data vullen?'],
   ['kwaliteit', 'Datakwaliteit', 'Bekende fouten in de bronnen, de datasets in de LDV en de catalogus naast het NDE Datasetregister.'],
   ['aanwas', 'Data-aanwas', 'Wat komt erbij in de kennisregistratie, en wat gaat eraf? Dag voor dag, uit de CHO Diff Monitor.'],
+  ['velden', 'Datadictionary', 'Welke soorten objecten en welke velden heeft elke dataset? Live uit de linked data: per veld hoe vaak het gevuld is, met een voorbeeld.'],
 ];
 export function controleTabs(actief) {
   return el('nav', 'controletabs', (() => { const a = el('a', actief ? null : 'aan', 'Datacontrole'); a.href = '#controle'; return a; })(), CONTROLE.map(([k, naam]) => {

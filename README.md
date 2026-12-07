@@ -41,10 +41,11 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 - **Vragen aan de kennisgraaf** (scherm SPARQL): vijf klare vragen die de zoekdienst niet kan beantwoorden, live uit
   `rce/cho`. Welke architect heeft de meeste rijksmonumenten op zijn naam, welke zijn van Dudok, en onder hoeveel
   schrijfwijzen staat Cuypers geregistreerd? Eén klik per vraag; de query staat erbij.
-- **Datacontrole**: drie pagina's die live meten.
+- **Datacontrole**: vier pagina's die live meten.
   - Werken de diensten en de pipelines?
   - Klopt de data? Dit zijn de datasets, de catalogus naast het NDE Datasetregister en de bekende fouten in de bronnen.
   - Wat komt er dag voor dag bij in de kennisregistratie?
+  - Datadictionary: welke soorten objecten en welke velden heeft elke dataset, en hoe vaak is een veld gevuld?
 
 ## De data zonder de pagina (sinds 5 december)
 
