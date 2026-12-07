@@ -68,8 +68,10 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 
 - **GeoPackage**: de kaartdienst van de RCE levert het formaat niet en het is in een browser niet te maken. QGIS en
   ArcGIS openen GeoJSON en Shapefile en slaan een laag daarna op als GeoPackage.
-- **Handles**: de handles van de rijksmonumenten (`hdl.handle.net/21.12144/…`) zijn op 7 december nog niet aangemaakt.
-  De demo toont ze wel, en zegt op het overzicht of een handle al bestaat.
+- **Handles alleen bij een rijksmonument**: de handles van de rijksmonumenten (`hdl.handle.net/21.12144/…`) bestaan en
+  verwijzen naar het monumentenregister (nagemeten op 7 december: 200 van 200 in een steekproef). Op het overzicht
+  staat achter de handle waar hij heen gaat. Een complex, een gezicht, een werelderfgoed en de archeologie hebben
+  geen handle; een object zonder de juridische status rijksmonument ook niet.
 - **Belasting**: de OGC-API en `/api/plek` staan sinds 5 december online en zijn daar met losse aanroepen getest
   (ook in QGIS), niet met veel verkeer tegelijk.
 

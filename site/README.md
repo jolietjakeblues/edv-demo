@@ -116,16 +116,24 @@ complex toont de zoekkolom het objectnummer ("nr. 62473"), terwijl de links het 
 - **Een rijksmonument alleen bij de juridische status "rijksmonument"**: zonder die status geeft het register 404
   (nagemeten: 515288).
 - De adressen staan niet in `rce/cho`; de pagina maakt ze van de nummers.
-- **De handles zijn nog niet aangemaakt (7 december); dat gebeurt nog.** Tot dan geeft `hdl.handle.net/21.12144/59284`
-  een 404. Het voorvoegsel 21.12144 bestaat wel (SURF).
+- **De handles bestaan (nagemeten op 7 december).** `hdl.handle.net/21.12144/59284` gaat met een 302 naar
+  `monumentenregister.cultureelerfgoed.nl/monumenten/14948`. Steekproef bij de handle-dienst: 200 rijksmonumenten met
+  de juridische status "rijksmonument", alle 200 hebben een handle en elke handle verwijst naar het register op het
+  eigen rijksmonumentnummer. De handle-dienst geeft als tijdstip van de handles 3 tot en met 7 december; eerder op
+  7 december gaf Elst nog een 404. Geen handle (404) hebben: objecten van de klasse Rijksmonument zonder die status
+  (60 van 60), complexen (30 van 30), gezichten (30 van 30), werelderfgoed (18 van 18) en archeologische
+  onderzoeksgebieden (30 van 30). Dat past bij de regel in `verwijzingen.js`: de demo toont de handle alleen bij een
+  rijksmonument met die status. Het voorvoegsel 21.12144 is van SURF.
 - **Controle op het overzicht** (`controleerHandle` in `app.js`): de pagina vraagt de handle-dienst of de handle bestaat
   (`https://hdl.handle.net/api/handles/21.12144/<nummer>`, mag vanuit de browser) en zet het antwoord achter de handle:
   rood "bestaat nog niet bij hdl.handle.net" (de dienst geeft 404), of groen "bestaat: verwijst naar …" met het adres
   waar de handle heen gaat. De vraag staat in het paneel API-verkeer als soort "Handle"; een 404 staat daar als
-  "mislukt". Zodra de handles zijn aangemaakt, wordt de regel vanzelf groen. Voor de Worker staat `hdl.handle.net`
+  "mislukt". Voor de Worker staat `hdl.handle.net`
   sinds versie 0.4.0 in `connect-src` van de Content-Security-Policy (`worker/worker.js`); daarvoor hield de browser
   de vraag online tegen en stond er "nu niet te controleren". Getest op 7 december met Elst, lokaal en in de lokale
-  Worker: rood. De groene uitkomst is niet op de pagina getest; het antwoord van een bestaande handle is wel nagekeken.
+  Worker, toen de handle nog niet bestond: rood. Later op 7 december lokaal getest met de Grote Kerk in Dordrecht
+  (`#rm=13417`): groen, "handle 21.12144/57156 (bestaat: verwijst naar
+  https://monumentenregister.cultureelerfgoed.nl/monumenten/13417)". De groene uitkomst is niet in de Worker getest.
   Alleen op het overzicht (één vraag), niet per zoektreffer.
 - Het register antwoordt 200 (monumenten 1234 en 14948, complexen 511109 en 332530). De kennisbank geeft aan een
   script een controlepagina; die adressen zijn niet nagelopen.

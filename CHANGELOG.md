@@ -11,6 +11,12 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
+### Veranderd
+
+- Documentatie en hulptekst: de handles van de rijksmonumenten bestaan en verwijzen naar het monumentenregister
+  (nagemeten op 7 december bij 200 rijksmonumenten). In 0.4.0 stond dat ze nog niet waren aangemaakt. Aan de werking
+  is niets veranderd: het overzicht toonde al waar een bestaande handle heen gaat.
+
 ## [0.6.0] - 2026-12-07
 
 Werelderfgoed en gezichten apart kiezen, en de gezichten van één plaats samen.
