@@ -1,4 +1,5 @@
 import { BRON_MUUR } from './muur.js';
+import { HANDLE, verwijzingen, verwijsLinks } from './verwijzingen.js';
 // De Elastic-services in de LDV die de demo tegelijk doorzoekt, met per bron hoe een treffer eruitziet.
 // Veldnamen zijn property-IRI's met een spatie in plaats van elke punt (zo maakt TriplyDB ze).
 
@@ -36,6 +37,9 @@ export const SPARQL_IS_RM = s => `GRAPH <https://linkeddata.cultureelerfgoed.nl/
 export const statusVan = src => eerste(src, `${ns('ceo-elastic')}juridischeStatus`) ?? null;
 const STATUSWOORD = { rijksmonument: 'Rijksmonument', 'geen rijksmonument': 'Geen rijksmonument (juridische status)', voorbeschermd: 'Voorbeschermd (nog geen rijksmonument)' };
 
+// Vaste verwijzingen naar buiten de LDV (handle, monumentenregister, kennisbank): de regels staan in verwijzingen.js.
+export { HANDLE, verwijzingen, verwijsLinks };
+
 // De bibliotheek kent alleen de soorten "boek" en "artikel". Dat een record een e-document, een film of een cd-rom is,
 // staat in de annotatie (omschrijving) en de omvang. Gemeten op 5 december: 5.738 records met een e-document of pdf,
 // 307 met cd-rom, dvd of video. Een link naar het bestand zelf heeft de linked data niet; alleen de cataloguspagina.
@@ -71,6 +75,8 @@ export const BRONNEN = [
       return {
         titel, sub: [soort, nummer && `nr. ${nummer}`, plaats].filter(Boolean).join(' · '),
         tekst: eerste(src, `${p}omschrijving`) ?? eerste(src, `${p}overigeOmschrijving`), link: src['@id'], rm, status,
+        verwijzingen: verwijzingen({ klasse, uri: src['@id'], nummer: eerste(src, `${p}cultuurhistorischObjectnummer`), rm, isRm: status === 'rijksmonument',
+          complexnummer: eerste(src, `${p}complexnummer`), gezichtsnummer: eerste(src, `${p}gezichtsnummer`) }),
       };
     },
   },

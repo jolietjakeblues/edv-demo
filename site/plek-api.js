@@ -82,7 +82,8 @@ export async function plekApi(url, basis, opties = {}) {
   const objecten = groep.map(o => schoon({
     soort: o.klasse, naam: o.naam && o.naam !== '-' ? o.naam : null, nummer: o.nummer, rijksmonumentnummer: o.rm, plaats: o.plaats, gemeente: o.gemeente,
     zaaknummers: o.zaken ? [...new Set(o.zaken)] : null, omschrijving: o.tekst?.replace(/\s+/g, ' ').trim(),
-    ligging: o.punt ? { lat: rond(o.punt.lat), lon: rond(o.punt.lon) } : null, uri: o.uri, geojson: alsGeoJson(o),
+    ligging: o.punt ? { lat: rond(o.punt.lat), lon: rond(o.punt.lon) } : null, uri: o.uri,
+    handle: o.verwijzingen?.handle, monumentenregister: o.verwijzingen?.monumentenregister, kennisbank: o.verwijzingen?.kennisbank, geojson: alsGeoJson(o),
   }));
   const onderdelen = [...metJaar, ...zonder].map(d => schoon({
     jaar: d.jaar, bron: d.bron, soort: d.soort, titel: d.titel, toelichting: d.sub, tekst: d.tekst, link: absoluut(d.link), beeld: d.beeld,

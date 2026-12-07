@@ -4,7 +4,7 @@
 //   2. sleutels verzamelen: rijksmonumentnummers, zaaknummers (SPARQL op rce/cho), de naam en de ligging;
 //   3. met elke sleutel de andere bronnen bevragen; wat via meer sleutels of in meer bronnen gevonden wordt, is één regel;
 //   4. alles op volgorde van tijd.
-import { kort } from './bronnen.js';
+import { kort, verwijsLinks } from './bronnen.js';
 import { maakOverzicht } from './plek.js';
 import { openDans } from './dans.js';
 import { bewaarCsv, bewaarGeoJson, downloadbalk } from './download.js';
@@ -48,6 +48,7 @@ export async function toonDossier(scherm, vraag, ingebed = null) {
     const ol = el('ul', 'objecten');
     for (const o of groep.slice(0, 12)) {
       ol.append(el('li', null, el('strong', null, o.naam && o.naam !== '-' ? o.naam : o.klasse), ` · ${o.klasse} ${o.rm ?? o.nummer ?? ''}${o.plaats ? ` · ${o.plaats}` : ''} · `, link(o.uri, 'LDV'),
+        verwijsLinks(o.verwijzingen).flatMap(([t, h]) => [' · ', link(h, t)]),
         o.rm ? [' · ', link(`#rm=${o.rm}`, 'objectscherm')] : o.punt ? [' · ', link(`#plek=${o.punt.lat.toFixed(5)},${o.punt.lon.toFixed(5)}`, 'kaart en kaartlagen')] : '',
         (o.zaken ?? []).map(z => el('span', 'chip k-zaak', `zaak ${z}`)), o.tekst ? el('div', 'bronregel', kort(o.tekst.replace(/\s+/g, ' '), 260)) : ''));
     }

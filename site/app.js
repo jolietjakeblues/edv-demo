@@ -1,7 +1,7 @@
 // EDV-demo: één zoekvraag naar alle Elastic-services, een objectscherm per rijksmonument (SPARQL, Elastic, WFS)
 // en een paneel dat elke aanroep toont. Geen eigen database, geen kopieën: alles live uit de LDV en de RCE-geodiensten.
 import { onLog, clearLog, asCurl, elastic, sparql, LDV, GEO } from './api.js';
-import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list, IS_RM, SPARQL_IS_RM, STATUS_RM, statusVan } from './bronnen.js';
+import { BRONNEN, NOG_NIET, WKT, kort, eerste, get, list, IS_RM, SPARQL_IS_RM, STATUS_RM, statusVan, verwijzingen, verwijsLinks, HANDLE } from './bronnen.js';
 import { SELECTIE, TIJDLAGEN, wfsOpPunt, alleLagen, generiek } from './kaartlagen.js';
 import { geometryFor, mapGeometryFor } from './geo.js';
 import { zoekset, puntDoorDeTijd, grens, TYPE_LABEL } from './tijd.js';
@@ -125,7 +125,7 @@ function tekenVerkeer(log) {
 function systeem(url) {
   try { const u = new URL(url, location.href); const m = /\/datasets\/([^/]+\/[^/]+)/.exec(u.pathname); return m ? m[1] : u.host === location.host && u.pathname.startsWith('/ogc') ? 'OGC-API van de demo (op rce/erfgoed)' : u.host === location.host && u.pathname === '/api/plek' ? 'API van de demo (op de LDV)' : u.pathname.startsWith('/api/rk') ? 'rce/rijkscollectie-rce' : u.pathname.startsWith('/api/dans') ? 'DANS' : u.host === location.host ? 'deze pagina' : u.hostname; } catch { return url; }
 }
-const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', API: 'overzicht', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst' };
+const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', API: 'overzicht', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst', Handle: 'vaste verwijzing' };
 function regel(e) {
   const li = el('li');
   const d = el('details');
@@ -227,6 +227,9 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
       if (frag) li.append(markeer(frag)); else if (k.tekst) li.append(el('p', 'tekst', kort(k.tekst, 220)));
       const chips = naamChips(h, set);
       if (chips) li.append(chips);
+      // Naast het document in de LDV: bij een rijksmonument de handle, het monumentenregister en de kennisbank; bij een
+      // complex, gezicht of werelderfgoed wat daarvan bestaat (verwijzingen.js).
+      if (k.verwijzingen) li.append(el('div', 'bronregel verwijzingen', link(k.link, 'LDV'), verwijsLinks(k.verwijzingen).flatMap(([t, h]) => [' · ', link(h, t)])));
       const geom = bron.key === 'erfgoed' ? mapGeometryFor(h._source) : geometryFor(h._source);
       // Naar het objectscherm: van het monument als er een nummer is, anders van de plek (als de treffer een ligging heeft).
       if (k.rm) li.append(objectLink(k.rm)); else if (geom) li.append(plekLink(geom.point));
@@ -336,7 +339,8 @@ function toonZoek(q) {
         functies.length ? el('div', 'functies', el('strong', null, 'Wat voor monumenten (hoofdfunctie): '), alle, functies.slice(0, 14).map(fKnop),
           functies.length > 14 ? el('span', 'bronregel', ` en nog ${functies.length - 14} andere functies`) : '') : '',
         andere.length ? el('p', 'chips', 'Ook: ', andere.slice(0, 8).map(chip)) : '',
-        el('p', 'bronregel', 'Functie: de hoofdfunctie uit de kennisregistratie (formeel standpunt van de RCE). ', link(g.uri, 'Het gebied in de LDV'), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `de lijst in de doorzoeker`), gv.code ? '' : [' · ', tekst]));
+        el('p', 'bronregel', 'Functie: de hoofdfunctie uit de kennisregistratie (formeel standpunt van de RCE). ', link(g.uri, 'Het gebied in de LDV'),
+          verwijsLinks(verwijzingen({ klasse: g.soort === 'gezicht' ? 'Gezicht' : 'Werelderfgoed', gezichtsnummer: g.nummer })).flatMap(([t, h]) => [' · ', link(h, t)]), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `de lijst in de doorzoeker`), gv.code ? '' : [' · ', tekst]));
       zoek(null, '', null, { g, mon, functie });
       // De rijksmonumenten in het gebied (met de gekozen functie) als punt op de kaart, tot 1.500.
       monumentenOpKaart(g, functie).then(d => {
@@ -451,16 +455,22 @@ async function toonObject(rm) {
   const isRm = statussen.includes(STATUS_RM);
   const soort = isRm ? 'Rijksmonument' : statussen.length ? 'Geen rijksmonument, monumentnummer' : 'Monumentnummer';
   const titel = r0.naam || [uniek('adres')[0], uniek('plaats')[0]].filter(Boolean).join(', ') || `${soort} ${rm}`;
+  // Vaste verwijzingen: de handle (van het objectnummer in de URI), het monumentenregister en de kennisbank.
+  const verw = verwijsLinks(verwijzingen({ uri: r0.rm, rm, isRm }));
+  const handleStatus = el('span', 'handlestatus');
   kop.replaceChildren(
     el('h1', null, titel),
     isRm ? '' : el('p', 'foutmelding', statussen.length
       ? 'Let op: dit object heeft niet de juridische status “rijksmonument” (het is afgevoerd, niet aangewezen of voorbeschermd). Het staat wel met dit nummer in de kennisregistratie.'
       : 'Let op: bij dit object staat geen juridische status in de kennisregistratie.'),
     el('p', 'sub', `${soort} ${rm}`, uniek('adres').length ? ` · ${uniek('adres').join('; ')}` : '', uniek('plaats').length ? `, ${uniek('plaats')[0]}` : '', r0.datum ? ` · ingeschreven ${r0.datum}` : '', ' · ', link(r0.rm, 'in de LDV')),
+    verw.length ? el('p', 'verwijzingen', el('strong', null, 'Vaste verwijzingen: '), verw.flatMap(([t, h], i) => [i ? ' · ' : '', link(h, t), h.startsWith(HANDLE) ? handleStatus : ''])) : '',
     r0.omschrijving ? el('p', 'omschrijving', kort(r0.omschrijving, 700)) : '',
     el('p', 'bronregel', 'Omschrijving: formeel standpunt van de RCE (ceo:formeelStandpunt true). Bron: SPARQL op rce/cho.'),
     // Hetzelfde monument via het eigen OGC-adres van de demo: één GeoJSON-object, te openen in een GIS.
     isRm ? el('p', 'downloads', 'Dit monument als bestand: ', link(`${OGC_EIGEN}/collections/rijksmonumenten/items/${rm}`, 'GeoJSON (OGC-API)'), ' · ', link(r0.rm, 'linked data (LDV)'), ' · ', link(`${PLEK_API}?rm=${rm}`, 'het hele overzicht als JSON (API)')) : '');
+  const handle = verw.find(([, h]) => h.startsWith(HANDLE))?.[1];
+  if (handle) controleerHandle(handle, handleStatus);
   if (vlak) tekenGeometrie(laag, vlak, '#c0392b');
   if (punt) tekenGeometrie(laag, { kind: 'punt', point: punt.point }, '#c0392b', `Rijksmonument ${rm}`);
   if (laag.getLayers().length) map.fitBounds(laag.getBounds(), { maxZoom: 17, padding: [40, 40] });
@@ -485,6 +495,22 @@ async function toonObject(rm) {
   toonDossier(null, `rm:${rm}`, { stappen, kern: kernDeel, lijst: lijstDeel });
   blokProjectie(rm, kop);
   if (lat != null) omgeving(map, lat, lon);
+}
+
+// Bestaat de handle al? Eén vraag aan de handle-dienst (hdl.handle.net staat aanroepen vanuit de browser toe). Het
+// antwoord staat achter de handle: waar hij naartoe verwijst, of dat hij nog niet bestaat (de dienst geeft dan 404).
+async function controleerHandle(handle, uit) {
+  uit.textContent = ' (controleren…)';
+  try {
+    const d = await call({ bron: 'Bestaat de handle?', soort: 'Handle', url: `https://hdl.handle.net/api/handles/${handle.slice('https://hdl.handle.net/'.length)}`, accept: 'application/json', tel: j => j.values?.length, timeout: 10000 });
+    const doel = d.values?.find(v => v.type === 'URL')?.data?.value;
+    uit.className = 'handlestatus ok';
+    uit.replaceChildren(doel ? ' (bestaat: verwijst naar ' : ' (bestaat', doel ? link(doel, kort(doel, 70)) : '', ')');
+  } catch (e) {
+    const bestaatNiet = /HTTP 404/.test(e.message);
+    uit.className = `handlestatus${bestaatNiet ? ' niet' : ''}`;
+    uit.textContent = bestaatNiet ? ' (bestaat nog niet bij hdl.handle.net)' : ' (nu niet te controleren)';
+  }
 }
 
 // Van CEO naar één document (projectie.js): wat in rce/cho over knopen verspreid staat, naast het ene document in de

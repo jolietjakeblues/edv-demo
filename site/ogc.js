@@ -15,6 +15,8 @@
 // Bladeren: Elastic geeft met from/size hoogstens 10.000 resultaten. Daarom is elke lijst gesorteerd op de URI
 // (@id.keyword) en wijst de link "next" met cursor=<laatste URI> naar het vervolg (search_after). QGIS volgt die link.
 
+import { verwijzingen } from './verwijzingen.js';
+
 const ELASTIC = 'https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/erfgoed/services/Erfgoed-ceo/_search';
 const NS = 'https://linkeddata cultureelerfgoed nl/def/ceo-elastic#';
 const E = k => `${NS}${k}`;
@@ -70,10 +72,15 @@ export function wktNaarGeometrie(wkt) {
 }
 
 const lijst = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
+const VERWIJS_TITEL = { handle: 'Handle: de vaste verwijzing naar dit monument in het monumentenregister', monumentenregister: 'Dit object in het monumentenregister', kennisbank: 'Dit object in de kennisbank van de RCE' };
 // Een document uit de zoekdienst als GeoJSON-feature. Veldnamen zonder de IRI ervoor; meer waarden in één veld met " | ".
 function feature(hit, laag, basis) {
   const s = hit._source ?? {}, eigen = lijst(s[WKT])[0], geleend = lijst(s[GELEEND])[0];
-  const eigenschappen = { uri: s['@id'] ?? hit._id };
+  const uri = s['@id'] ?? hit._id, een = k => lijst(s[E(k)])[0];
+  // Vaste verwijzingen naar buiten de LDV (verwijzingen.js): de handle, het monumentenregister en de kennisbank.
+  const verw = Object.entries(verwijzingen({ klasse: String(een('klasse') ?? '').split('#').pop(), uri, nummer: een('cultuurhistorischObjectnummer'), rm: een('rijksmonumentnummer'),
+    isRm: lijst(s[E('heeftJuridischeStatus')]).includes(STATUS_RM), complexnummer: een('complexnummer'), gezichtsnummer: een('gezichtsnummer') }) ?? {}).filter(([, adres]) => adres);
+  const eigenschappen = { uri, ...Object.fromEntries(verw) };
   for (const [k, v] of Object.entries(s)) {
     if (k === WKT || k === GELEEND || k === 'geoPoint' || k === '@id') continue;
     const naam = k.startsWith(NS) ? k.slice(NS.length) : k.split(/[#/ ]/).pop();
@@ -88,6 +95,7 @@ function feature(hit, laag, basis) {
       { href: `${basis}/collections/${laag.id}/items/${encodeURIComponent(id)}`, rel: 'self', type: 'application/geo+json', title: 'Dit object' },
       { href: `${basis}/collections/${laag.id}`, rel: 'collection', type: 'application/json', title: laag.titel },
       { href: eigenschappen.uri, rel: 'alternate', type: 'text/html', title: 'Dit object als linked data (LDV)' },
+      ...verw.map(([soort, href]) => ({ href, rel: 'related', type: 'text/html', title: VERWIJS_TITEL[soort] })),
     ],
   };
 }
@@ -212,7 +220,7 @@ export async function ogc(url, basis, fetchFn = fetch, opties = {}) {
     if (pad === '') {
       return goed({
         title: 'EDV-demo: OGC API Features op de kennisregistratie van de RCE',
-        description: 'Demo. Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening als kaartlaag (GeoJSON, WGS84). In QGIS: Laag toevoegen > WFS / OGC API - Features, en dit adres invullen. Elk object heeft in "uri" zijn adres in de linked data.',
+        description: 'Demo. Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening als kaartlaag (GeoJSON, WGS84). In QGIS: Laag toevoegen > WFS / OGC API - Features, en dit adres invullen. Elk object heeft in "uri" zijn adres in de linked data; een rijksmonument heeft ook "handle", "monumentenregister" en "kennisbank", een gezicht en werelderfgoed "kennisbank".',
         links: [
           { href: basis, rel: 'self', type: 'application/json', title: 'Deze pagina' },
           { href: `${basis}/api`, rel: 'service-desc', type: 'application/vnd.oai.openapi+json;version=3.0', title: 'Beschrijving van de API (OpenAPI 3.0)' },

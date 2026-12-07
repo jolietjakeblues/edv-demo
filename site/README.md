@@ -39,6 +39,50 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 - **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. Tot dan linkt de pagina naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`).
 - Kwaliteitscontrole (lijst `front-end-kwaliteitscontrole-nl.md`), hersteld: favicon en meta description toegevoegd, een `h1` op elk scherm, zichtbare focus, onbekend pad geeft 404 (was 500), geen `console.log`. Niet van toepassing voor een interne demo achter een inlog: sitemap, canonical, social preview (de pagina staat op `noindex`). Nog niet gedaan: testen op telefoon en tablet, en volledig met het toetsenbord.
 
+## Vaste verwijzingen: handle, monumentenregister, kennisbank (`verwijzingen.js`, 7 december)
+
+Naast de link naar het object in de LDV staan nu de vaste adressen buiten de LDV. De regels staan op één plek,
+`verwijzingen.js` (zonder imports), voor de pagina (via `bronnen.js`) en voor de OGC-API (`ogc.js`).
+
+| Soort object | Verwijzing | Adres | Gemaakt van |
+|---|---|---|---|
+| Rijksmonument | handle | `https://hdl.handle.net/21.12144/<nummer>` | het cultuurhistorisch objectnummer (het laatste deel van de URI in `rce/cho`) |
+| Rijksmonument | monumentenregister | `https://monumentenregister.cultureelerfgoed.nl/monumenten/<nummer>` | het rijksmonumentnummer |
+| Rijksmonument | kennisbank | `https://kennis.cultureelerfgoed.nl/index.php/Monumenten/<nummer>` | het rijksmonumentnummer |
+| Complex | kennisbank | `https://kennis.cultureelerfgoed.nl/index.php/Complexen/<nummer>` | het complexnummer |
+| Complex | monumentenregister | `https://monumentenregister.cultureelerfgoed.nl/complexen/<nummer>` | het complexnummer (hetzelfde adres als `seeAlso` in de zoekprojectie) |
+| Gezicht | kennisbank | `https://kennis.cultureelerfgoed.nl/index.php/Gezicht/<nummer>` | het gezichtsnummer |
+| Werelderfgoed | kennisbank | `https://kennis.cultureelerfgoed.nl/index.php/Thema/Werelderfgoed` | vast: één themapagina voor al het werelderfgoed, ook de bufferzones |
+
+Voorbeeld, de kerk van Elst (rijksmonument 14948, object 59284): handle `21.12144/59284`, register en kennisbank
+`…/14948`. Let op het verschil: de handle heeft het objectnummer, de andere twee het rijksmonumentnummer. Bij een
+complex toont de zoekkolom het objectnummer ("nr. 62473"), terwijl de links het complexnummer gebruiken (511109).
+
+- **Waar**: op het overzicht onder de kop ("Vaste verwijzingen"), bij elke treffer in de zoekkolom Kennisregistratie
+  (rijksmonument, complex, gezicht, werelderfgoed), in de lijst "Wat hoort erbij", boven de kolommen bij een gezicht of
+  werelderfgoed (`#zoek=gezicht:1558`), en in `/api/plek` per object (`handle`, `monumentenregister`, `kennisbank`,
+  naast `uri`).
+- **In de OGC-API**: elk object in de lagen rijksmonumenten, gezichten en werelderfgoed heeft de adressen als
+  eigenschap (`handle`, `monumentenregister`, `kennisbank`, direct na `uri`) en als link met `rel: related`. Complexen
+  zijn geen laag (geen geometrie). De archeologische lagen hebben geen van deze verwijzingen.
+- **Een rijksmonument alleen bij de juridische status "rijksmonument"**: zonder die status geeft het register 404
+  (nagemeten: 515288).
+- De adressen staan niet in `rce/cho`; de pagina maakt ze van de nummers.
+- **De handles zijn nog niet aangemaakt (7 december); dat gebeurt nog.** Tot dan geeft `hdl.handle.net/21.12144/59284`
+  een 404. Het voorvoegsel 21.12144 bestaat wel (SURF).
+- **Controle op het overzicht** (`controleerHandle` in `app.js`): de pagina vraagt de handle-dienst of de handle bestaat
+  (`https://hdl.handle.net/api/handles/21.12144/<nummer>`, mag vanuit de browser) en zet het antwoord achter de handle:
+  rood "bestaat nog niet bij hdl.handle.net" (de dienst geeft 404), of groen "bestaat: verwijst naar …" met het adres
+  waar de handle heen gaat. De vraag staat in het paneel API-verkeer als soort "Handle"; een 404 staat daar als
+  "mislukt". Zodra de handles zijn aangemaakt, wordt de regel vanzelf groen. Getest op 7 december met Elst: rood. De
+  groene uitkomst is niet op de pagina getest; het antwoord van een bestaande handle is wel nagekeken.
+  Alleen op het overzicht (één vraag), niet per zoektreffer.
+- Het register antwoordt 200 (monumenten 1234 en 14948, complexen 511109 en 332530). De kennisbank geeft aan een
+  script een controlepagina; die adressen zijn niet nagelopen.
+- Getest op 7 december: `/ogc/collections/rijksmonumenten/items/14948` (drie adressen), gezicht 1558 (Bourtange) en een
+  werelderfgoed in de OGC-API, `#zoek=Vinkenduin` (twee complexen), `#zoek=gezicht:1558` en `#zoek=werelderfgoed:899`.
+- Niet in de CSV- en GeoJSON-downloads van de pagina.
+
 ## Downloads en OGC-API (`download.js`, `ogc.js`, 5 december)
 
 Aanleiding: de pitch voor de stuurgroep noemt als datadiensten onder meer exports en een OGC-API, en de demo had geen
@@ -76,7 +120,7 @@ het antwoord wordt omgezet naar GeoJSON.
   van het onderzoeksgebied), dan met `geometrieGeleend: true`. Vlakken altijd als MultiPolygon, coördinaten afgekapt op
   zeven decimalen. Alleen WGS84.
 - **Eigenschappen**: alle velden van het zoekdocument, met de veldnaam zonder de IRI ervoor, plus `uri` (het object in
-  de linked data). Meer waarden in één veld staan achter elkaar met " | ".
+  de linked data) en de vaste verwijzingen (`handle`, `monumentenregister`, `kennisbank`; zie "Vaste verwijzingen"). Meer waarden in één veld staan achter elkaar met " | ".
 - **Bladeren**: Elastic geeft met `from`/`size` hoogstens 10.000 resultaten. Daarom sorteert elke lijst op de URI
   (`@id.keyword`) en wijst de link `next` met `cursor=<laatste URI>` naar het vervolg (`search_after`). Getest: 12
   pagina's van 1.000 onderzoeksgebieden, 12.000 verschillende objecten, in 4,4 s.

@@ -60,7 +60,7 @@ export async function maakOverzicht(vraag, opties = {}) {
     // Klasse Rijksmonument zonder de juridische status "rijksmonument" is geen rijksmonument (zie IS_RM in bronnen.js).
     const kl = (eerste(s, E('klasse')) ?? '').split('#').pop();
     const klasse = kl === 'Rijksmonument' && k.status !== 'rijksmonument' ? `geen rijksmonument (status: ${k.status ?? 'onbekend'})` : KLASSE[kl] ?? 'object';
-    return { uri: s['@id'], klasse, nummer: eerste(s, E('cultuurhistorischObjectnummer')), rm: k.rm,
+    return { uri: s['@id'], klasse, nummer: eerste(s, E('cultuurhistorischObjectnummer')), rm: k.rm, verwijzingen: k.verwijzingen,
       naam: eerste(s, E('naam')) ?? eerste(s, E('locatienaam')), plaats: eerste(s, E('woonplaatsnaam')), gemeente: eerste(s, E('gemeente')),
       tekst: eerste(s, E('omschrijving')) ?? eerste(s, E('overigeOmschrijving')), punt: g?.point, geom: g };
   };
