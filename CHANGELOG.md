@@ -11,8 +11,25 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Vondsten bij het onderzoek**: het overzicht van een monument of plek toont bij een rapport met een zaaknummer
+  ook de vondsten en grondsporen van dat onderzoek (uit Archis, in `rce/cho`): rapport → zaaknummer →
+  onderzoeksgebied → vondstlocatie → vondsten. Ook in `/api/plek`, als `vondstenBijOnderzoek`. Het werkt waar
+  rapport en onderzoek hetzelfde zaaknummer hebben: 6.624 van de 46.449 rapporten, waarvan 2.578 met
+  vondstlocaties (gemeten op 7 december). Voorbeelden: Huis de Groote Scheere en het Valkhof. Aanleiding: de vraag
+  van Huib van Alphen of de Archis-vondsten gekoppeld zijn.
+- **Datacontrole, Datakwaliteit**: twee regels bij de archeologische rapporten. Live: hoeveel rapporten een
+  zaaknummer hebben (10.645 van 46.449, 23%). Vaste meting van 7 december: hoeveel daarvan via dat nummer aan een
+  onderzoeksgebied in `rce/cho` hangen (6.624, 14%; 2.578 met vondstlocaties), met het advies voor de ETL om het
+  onderzoeksmeldingnummer mee te nemen.
+
 ### Veranderd
 
+- **Kaart links op een breed scherm**: op het zoekscherm en het overzicht staat de kaart links, vast in beeld en zo
+  hoog als het scherm; de treffers en blokken schuiven rechts. Is er naast het paneel API-verkeer minder dan
+  1100 px, dan blijft de oude opbouw, met een hogere kaart (44% van de schermhoogte in plaats van 300 of 360 px).
+  Staat de kaart vast, dan zoomt het muiswiel. Aanleiding: de review van Huib van Alphen.
 - Documentatie en hulptekst: de handles van de rijksmonumenten bestaan en verwijzen naar het monumentenregister
   (nagemeten op 7 december bij 200 rijksmonumenten). In 0.4.0 stond dat ze nog niet waren aangemaakt. Aan de werking
   is niets veranderd: het overzicht toonde al waar een bestaande handle heen gaat.

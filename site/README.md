@@ -23,6 +23,30 @@ Tijdschuif op het objectscherm: de paleogeografische kaarten (9000 v.Chr. tot 20
 
 **Een object kiezen** (na de vraag "waarom is onder Object alleen Elst?", 2 december): het menu "Object" gaat naar het laatst geopende object (onthouden in `sessionStorage`; eerst de kerk van Elst). Bovenaan elk objectscherm staat een keuzebalk: een rijksmonumentnummer, een van de vijftien voorbeelden, of een klik op de kaart (popup "alles over deze plek"). Elke zoektreffer met een ligging maar zonder monumentnummer heeft een link naar het objectscherm van die plek; ook de popups op de zoekkaart. Elk scherm heeft bovenaan een korte uitleg met een link naar `#hulp`.
 
+## Kaart links op een breed scherm (7 december)
+
+Aanleiding: de review van Huib van Alphen ("de kaart is een smalle strook over de hele breedte, ik mis het
+overzicht"). De kaart was 300 px hoog (zoekscherm) of 360 px (overzicht) over de volle breedte: op een scherm van
+1920 breed een strook van ongeveer 5:1.
+
+- **Breed genoeg**: de kaart staat links, vast in beeld en zo hoog als het scherm; de rest schuift rechts. Dat geldt
+  voor het zoekscherm en het overzicht (monument, plek, vindplaats). Op het overzicht staan de landschapsschuif en de
+  oude kaarten onder de kaart in dezelfde kolom. Het muiswiel zoomt de kaart.
+- **Niet breed genoeg** (of het lege zoekscherm, zonder kaart): de oude opbouw, kaart tussen de zoekbalk en de
+  treffers. De kaart is daar hoger dan eerst: 44% van de schermhoogte, minstens 340 en hoogstens 520 px. Het
+  muiswiel schuift de pagina.
+- **De grens** is de ruimte naast het paneel API-verkeer: 1100 px. Met het paneel aan is dat een venster vanaf
+  ongeveer 1520 px breed, met het paneel uit vanaf ongeveer 1140 px. Op een beamer van 1280 breed staat de kaart dus
+  links zodra het vinkje API-verkeer uit staat.
+- **Hoe**: de sjablonen `t-zoek` en `t-object` hebben een omhulsel `.splits`; `main` is een container
+  (`container: scherm / size`) en de regels staan in `style.css` onder "Kaart links" (`@container scherm`). De kaart
+  zit in `.kaartvak`, dat `position: sticky` krijgt. In `maakKaart` (`app.js`) volgt een `ResizeObserver` de maat van
+  de kaart: Leaflet merkt zelf alleen het venster op, niet het paneel of de indeling.
+- **Nagelopen** op 1920 × 1080 en 1280 × 720, met en zonder paneel: tempels Elst, stadsgezicht Dordrecht, Grote
+  Molenstraat 2 Elst, Maastricht, rijksmonument 14948, een plek en een vindplaats. Met het paneel aan staan er op
+  1920 breed twee bronkolommen naast de kaart, met het paneel uit drie. Niet nagelopen: de andere voorbeelden, en
+  andere browsers dan die van de Claude-app (Chromium).
+
 ## Eén route: zoek, kies, overzicht (2 december)
 
 Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp) waren niet uit te leggen. Nu is er één route, met een stappenbalk bovenaan elk scherm:
@@ -152,7 +176,7 @@ Twee stappen, in één module zonder DOM (de pagina en `/api/plek` gebruiken dez
 | 2 | Elastic `Erfgoed-ceo`, `verblijfsobjectIdentificatie` = dat verblijfsobject, met de juridische status "rijksmonument" | de rijksmonumenten op het adres |
 
 - **Zoekscherm**: lijkt de vraag op een adres (`lijktAdres`: letters en dan een huisnummer, of een postcode met een
-  huisnummer), dan staat boven de kaart een vak "Dit is ook een adres", met per monument een knop naar het overzicht
+  huisnummer), dan staat boven de treffers een vak "Dit is ook een adres", met per monument een knop naar het overzicht
   en een link "alles rond dit adres". Staat er geen monument: "Bekijk wat er op deze plek speelt" (het plekscherm,
   met het adres als kop: `#plek=<breedte>,<lengte>,<adres>`). De kolommen zoeken gewoon op de woorden.
 - **Overzicht**: in de keuzebalk het veld "of een adres". Eén adres met één monument gaat meteen naar dat overzicht,
@@ -277,6 +301,8 @@ Het antwoord (JSON):
   linked data en, als het object in een laag van de OGC-API zit, het adres van dat object als GeoJSON;
 - `onderdelen`: rapporten, boeken, passages, dier- en plantenresten, beelden en gemeenten, op volgorde van tijd, elk
   met `gevondenVia` (de sleutel) en `staatOokIn` (de andere bron bij een dubbel record);
+- `vondstenBijOnderzoek`: per zaaknummer van een gevonden rapport het onderzoeksgebied, de rapporten, de
+  vondstlocaties en de vondsten en grondsporen (wat, materiaal, aantal, periode); zie "Vondsten bij het onderzoek";
 - `stappen`: hoe het overzicht gemaakt is, met per stap de uitkomst en de duur;
 - `aanroepen`: elke vraag aan een bron (bron, soort, adres, status, duur, treffers);
 - `over`: tijdstip, duur, wat niet meedeed, en links (dit antwoord, de OGC-API, de pagina).
@@ -433,9 +459,51 @@ Nog open: de AKB geeft op "Nieuwe Kerk Delft" 217 rapporten, de meeste niet uit 
 | 1b | wat hoort erbij: dezelfde naam binnen 1 km, en archeologie op de plek zelf (binnen 150 m) |
 | 2 | sleutels: rijksmonumentnummers, zaaknummers (SPARQL `ceo:heeftZaak` op `rce/cho`), de naam, de ligging |
 | 3 | per bron: AKB (zaaknummer, naam, 500 m), bibliotheek (monumentnummer, naam), Monumenten in Nederland, BoneInfo en RADAR (500 m, naam), Rijkscollectie (naam), beeldbank (monumentnummer), gemeente door de tijd (ligging). Is de naam algemeen (meer dan 25 treffers, "Grote Kerk"), dan met de plaats erbij |
+| 3h | vondsten bij het onderzoek: de zaaknummers van de gevonden rapporten → het onderzoeksgebied met dat zaaknummer → vondstlocaties → vondsten en grondsporen (één SPARQL-vraag op `rce/cho`); zie hieronder |
 | 4 | samenvoegen: zelfde catalogusnummer, of zelfde titel en jaar, is één regel ("staat ook in: Bibliotheek"); alles op volgorde van tijd |
 
 Getest: De Groote Scheere (geen rijksmonument: 13 objecten, 6 zaaknummers; het rapport uit 2015 is gevonden via naam, via zaaknummer 2381824100 én binnen 500 m, en staat ook in de bibliotheek; DANS-knop) en Grote Kerk Elst (39 objecten, 3 monumentnummers, 54 onderdelen uit 7 bronnen). De andere voorbeeldlinks op de dossierpagina zijn nog niet nagelopen. De beeldbank koppelt op monumentnummer; in een los dossier zonder rijksmonument zoekt hij op naam en plaats (de Elastic-service Afbeeldingen draait sinds 2 december).
+
+### Vondsten bij het onderzoek (stap 3h, 7 december)
+
+Aanleiding: de vraag van Huib van Alphen of de Archis-vondsten aan de rapporten gekoppeld zijn. Ze stonden al in de
+demo (kolom Kennisregistratie, de laag "Vondsten en grondsporen" op de kaart), maar alleen via de plek naast de
+rapporten. Nu ook via een sleutel:
+
+```
+rapport (AKB)  →  zaaknummer  →  onderzoeksgebied (rce/cho)  →  vondstlocatie  →  vondsten en grondsporen
+               zaakidentificatie   ceo:heeftZaak op de            ceo:bevatObject    ceo:bevatObject
+                                   kennisregistratie
+```
+
+- **Waar**: in het overzicht, boven "Door de tijd", onder de kop **Vondsten bij het onderzoek**: per onderzoek de
+  keten (rapport, zaak, onderzoeksgebied, vondstlocatie) en twee tabellen met wat, materiaal, aantal en periode. Op
+  het overzicht van een rijksmonument, op het overzicht op naam (`#dossier=`) en in `/api/plek` (veld
+  `vondstenBijOnderzoek`). Niet op het plekscherm en het vindplaatsscherm: die maken geen dossier.
+- **Hoe**: `vondstenBijOnderzoek` in `plek.js`, na stap 3a. Elk gevonden rapport brengt zijn eigen zaaknummers mee,
+  ook als het via de naam of binnen 500 m is gevonden. Type, materiaal en periode zijn de Nederlandse labels van de
+  begrippen (`heeftTypeNaam`, `heeftMateriaalNaam`, `heeftBeginDatering` en `heeftEindDatering` → `heeftPeriode`).
+- **Dekking** (gemeten op 7 december, alle rapporten in de AKB naast alle onderzoeksgebieden in `rce/cho`):
+
+  | | Rapporten | Deel van 46.449 |
+  |---|---|---|
+  | met een zaaknummer | 10.645 | 23% |
+  | zaaknummer hoort bij een onderzoeksgebied in `rce/cho` | 6.624 | 14% |
+  | dat onderzoeksgebied heeft vondstlocaties | 2.578 | 5,5% |
+
+  Aan de andere kant: 59.582 van de 114.511 onderzoeksgebieden hebben een zaak, 18.572 daarvan ook vondstlocaties.
+- **Wat niet koppelt**: het oude onderzoeksmeldingnummer (ruim 21.000 rapporten, meest vijf cijfers) en het
+  Archisnummer (12.936 rapporten) raken niets in `rce/cho`: niet op zaaknummer en niet op objectnummer, en de CEO
+  heeft er geen eigenschap voor. Komt het onderzoeksmeldingnummer mee naar het onderzoeksgebied, dan kunnen veel meer
+  rapporten een harde sleutel krijgen (te regelen in de ETL, niet in de demo).
+- **Getest**: De Groote Scheere (`#dossier=Huis de Groote Scheere`: één onderzoek, 18 soorten vondsten, 3 soorten
+  grondsporen), het Valkhof (`#rm=31192`: twee onderzoeken, 23 en 3), en via de API een punt in Marssum en in
+  Sittard. Van de tien voorbeeldmonumenten hebben er vijf een onderzoek met een vondstlocatie (Sint
+  Odiliënberg 33643, Valkhof 31192, Thorn 35490, Grote Kerk 13417, Ens 526159; bij Thorn staan bij de vondstlocatie
+  geen vondsten). Drie hebben een onderzoek zonder vondstlocaties (39683, 11872, 30543), één heeft geen rapport met
+  een zaaknummer (22171), en bij Elst (14948) hoort het ene zaaknummer bij de rapporten bij geen onderzoeksgebied.
+- **In de data gezien**: de aantallen 999 en 9.999 komen voor (vermoedelijk "niet geteld"; niet nagevraagd). Bij
+  Marssum heet het type van keramiek, dierlijk bot en metaal alle drie "dolkniet"; dat staat zo in `rce/cho`.
 
 ## Zoeken op nummer: nummer, in de buurt, naam (2 december)
 
@@ -748,6 +816,8 @@ Bekende fouten (`#kwaliteit`):
 | Bibliotheek | onderwerpen zonder label | 17 (cht 12, bw 3, abr 1, aot 1) | |
 | Bibliotheek | Elastic in de pas met de bron | 337.297 = 337.297 | gelijk |
 | AKB | bestanden met een kapotte link | 22.193 van 22.193 (503) | PDF's via DANS |
+| AKB | rapporten met een zaaknummer (toegevoegd 7 december) | 10.645 van 46.449 (23%), live; onderzoeksmeldingnummer bij 21.091 en Archisnummer bij 12.927 rapporten | het zaaknummer is de enige sleutel naar onderzoek en vondsten in `rce/cho` |
+| AKB | rapporten die via het zaaknummer aan een onderzoek hangen (toegevoegd 7 december) | 6.624 van 46.449 (14%), waarvan 2.578 met vondstlocaties (7 december, niet live: de vergelijking van 10.297 zaaknummers met 59.582 onderzoeksgebieden loopt in één vraag tegen de tijdslimiet van het endpoint) | advies ETL: het onderzoeksmeldingnummer meenemen naar het onderzoeksgebied (zie "Vondsten bij het onderzoek") |
 | Gemeentegeschiedenis | nieuwe gemeenten met een eigen grens | 1 van 5 | 5 van 5 na laden van de omzetting van 1 december |
 | Geodiensten | waterlopen per jaar geven alle jaren | 12 jaren in de laag van 2000 | 1; melden |
 | PDOK | versiedatum van de beschermde gebieden (steekproef 1.000) | 2019-07 tot 2026-12 | info |

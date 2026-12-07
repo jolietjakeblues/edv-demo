@@ -42,7 +42,9 @@
     </aside>
   </div>
 
+  <!-- .splits: op een breed scherm staat de kaart (.kaartvak) links vast in beeld en schuift de rest rechts; zie style.css -->
   <template id="t-zoek">
+    <div class="splits">
     <h1 class="sr">Zoeken in alle bronnen</h1>
     <ol class="stappenbalk" aria-label="Waar ben je"><li class="nu"><span>1</span> Zoek</li><li class="nu"><span>2</span> Kies een treffer</li><li><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
     <p class="uitleg">Typ een naam, plaats of adres. Elke kolom is een bron. <a href="#hulp">Meer uitleg</a></p>
@@ -62,11 +64,13 @@
         </form>
       </div>
     </section>
-    <div id="zoekkaart" class="kaart"></div>
+    <div class="kaartvak" id="zoekkaartvak"><div id="zoekkaart" class="kaart"></div></div>
     <section id="kolommen" class="kolommen"></section>
+    </div>
   </template>
 
   <template id="t-object">
+    <div class="splits">
     <form class="kiesbalk" id="kiesbalk">
       <label>Ander monument: rijksmonumentnummer <input id="kies-rm" inputmode="numeric" pattern="[0-9]+" size="8" placeholder="bv. 11872"></label>
       <label>of een adres <input id="kies-adres" type="search" autocomplete="off" size="24" placeholder="bv. Markt 87 Delft"></label>
@@ -87,6 +91,7 @@
       <div class="oudekaart" id="oudekaart"><p class="laden">Oude kaarten zoeken…</p></div>
     </div>
     <section id="blokken" class="blokken"></section>
+    </div>
   </template>
 
   <template id="t-schaal">
@@ -183,12 +188,13 @@
         <li><strong>Soepel zoeken:</strong> elk woord telt ook in oude of nieuwe spelling ("Groote" en "Grote"), en "Huis" of "Kasteel" voor een naam hoeft niet. Vindt een bron niets met alle woorden, dan probeert hij het zonder het meest algemene woord of met een iets andere spelling. In de kolom staat wat hij deed. Wie precies wil zoeken gebruikt <code>AND</code>, <code>OR</code>, <code>"aanhalingstekens"</code> of <code>*</code>.</li>
         <li><strong>Welke monumenten liggen in een gezicht of werelderfgoed?</strong> Onder het zoekveld staan de twaalf werelderfgoederen als knop, en een typveld voor de beschermde gezichten: typ een plaats, gemeente of provincie. Typen in het zoekveld kan ook: <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> of <a href="#zoek=werelderfgoed%20Beemster">werelderfgoed Beemster</a>. Heeft een plaats meer gezichten (Dordrecht twee, Den Haag vijftien), dan staan ze samen op de kaart, elk met zijn aantal, en kies je er daarna één. Bij een werelderfgoed schakel je tussen kernzone en bufferzone. De pagina haalt het vlak van het gebied op en vraagt elke bron wat erin ligt. Met de knoppen per functie (woonhuis, kerk, molen) kies je één soort monument; typen kan ook: <a href="#zoek=kerken%20in%20stadsgezicht%20Dordrecht">kerken in stadsgezicht Dordrecht</a>. Op het overzicht van een monument staat in welk gezicht of werelderfgoed het ligt.</li>
         <li><strong>Zoeken op nummer:</strong> een getal is een rijksmonumentnummer, bijvoorbeeld <a href="#zoek=13417">13417</a>. Kent een bron het nummer niet, dan zoekt hij wat binnen 250 m van het monument ligt, en anders op de naam.</li>
-        <li><strong>Zoeken op adres:</strong> typ een straat met een huisnummer, bijvoorbeeld <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> of <a href="#zoek=Markt%2087%20Delft">Markt 87 Delft</a>. Boven de kaart staat dan welk rijksmonument op dat adres staat. Staat er geen, dan krijg je het overzicht van de plek. Het adres komt van de Locatieserver van PDOK; het monument is gevonden via het BAG-verblijfsobject. Op een overzicht kan het ook, in het veld "of een adres".</li>
+        <li><strong>Zoeken op adres:</strong> typ een straat met een huisnummer, bijvoorbeeld <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> of <a href="#zoek=Markt%2087%20Delft">Markt 87 Delft</a>. Boven de treffers staat dan welk rijksmonument op dat adres staat. Staat er geen, dan krijg je het overzicht van de plek. Het adres komt van de Locatieserver van PDOK; het monument is gevonden via het BAG-verblijfsobject. Op een overzicht kan het ook, in het veld "of een adres".</li>
         <li><strong>Vaste verwijzingen:</strong> bij een rijksmonument staan naast de link naar de LDV ook de handle, het monumentenregister en de kennisbank van de RCE; bij een complex, gezicht of werelderfgoed wat daarvan bestaat. Op het overzicht staat achter de handle waar hij heen verwijst: het monumentenregister.</li>
         <li><strong>Complex:</strong> hoort een monument bij een complex, dan staat dat onder de kop, met de andere monumenten van het complex in een blok en paars op de kaart. Probeer <a href="#rm=511110">rijksmonument 511110</a> (Vinkenduin).</li>
         <li><strong>Muurschilderingen:</strong> deze bron heeft geen zoekdienst; de pagina vraagt hem live met SPARQL. Probeer <a href="#zoek=Christoffel">Christoffel</a>.</li>
         <li><strong>Door de tijd:</strong> begin met <code>gemeente</code>, bijvoorbeeld <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a>: de pagina zoekt dan ook op de oude gemeentenamen.</li>
         <li><strong>Geen rijksmonument?</strong> Klik boven de kolommen op <strong>Alles over … in één overzicht</strong>. Dat werkt ook voor een archeologisch terrein, zoals <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a>.</li>
+        <li><strong>Vondsten bij een rapport:</strong> heeft een rapport een zaaknummer, dan staan op het overzicht ook de vondsten en grondsporen van dat onderzoek, onder <strong>Vondsten bij het onderzoek</strong>: van rapport via zaaknummer naar het onderzoek in de kennisregistratie, en van daar naar wat er gevonden is (uit Archis). Probeer <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a> of <a href="#rm=31192">het Valkhof</a>. Het werkt alleen waar rapport en onderzoek hetzelfde zaaknummer hebben: ongeveer één op de zeven rapporten.</li>
         <li><strong>Rapporten lezen:</strong> de knop <strong>open het rapport (DANS)</strong> opent de PDF op de pagina waar het zoekwoord het vaakst staat.</li>
         <li><strong>Hoe wordt een monument doorzoekbaar?</strong> Op het overzicht van een rijksmonument staat het blok <strong>Van CEO naar één document</strong>; de knop onder de omschrijving springt ernaartoe. Links wat de kennisregistratie over het monument weet, verspreid over knopen; rechts het ene document waarin de zoekdienst zoekt, met per veld waar het vandaan komt. Begin bij <a href="#rm=14948">de kerk van Elst</a>.</li>
         <li><strong>E-documenten, films en cd-roms:</strong> de bibliotheek kent alleen “boek” en “artikel”. Is een record een e-document, een film of een cd-rom, dan staat dat als label bij de treffer. Probeer <a href="#zoek=Keizerstraat%2035%20Utrecht">Keizerstraat 35 Utrecht</a> (twee e-documenten) of <a href="#rm=15211">de Westerkerk in Enkhuizen</a> (een film over de restauratie van de orgelkas). Het bestand zelf openen kan nog niet: de catalogus geeft er geen adres van.</li>

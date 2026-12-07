@@ -30,7 +30,7 @@ export async function plekApi(url, basis, opties = {}) {
   if (!rm && !q && !adres && lat == null && lon == null) {
     return antwoord(200, {
       titel: 'EDV-demo: wat speelt er op deze plek?', versie: VERSIE,
-      uitleg: 'Het overzicht van één monument, naam, adres of punt als één antwoord: de objecten in de kennisregistratie, de sleutels (rijksmonumentnummers, zaaknummers, naam, ligging) en wat de andere bronnen erover hebben (archeologische rapporten, bibliotheek, Monumenten in Nederland, dier- en plantenresten, beeldbank, gemeente door de tijd). Niets is opgeslagen: elk antwoord wordt op het moment van de vraag samengesteld uit de zoekdiensten en SPARQL-ingangen van de Linked Data Voorziening.',
+      uitleg: 'Het overzicht van één monument, naam, adres of punt als één antwoord: de objecten in de kennisregistratie, de sleutels (rijksmonumentnummers, zaaknummers, naam, ligging) en wat de andere bronnen erover hebben (archeologische rapporten, bibliotheek, Monumenten in Nederland, dier- en plantenresten, beeldbank, gemeente door de tijd). Heeft een rapport een zaaknummer, dan staan in vondstenBijOnderzoek de vondsten en grondsporen van dat onderzoek. Niets is opgeslagen: elk antwoord wordt op het moment van de vraag samengesteld uit de zoekdiensten en SPARQL-ingangen van de Linked Data Voorziening.',
       parameters: {
         rm: 'rijksmonumentnummer', q: 'een naam; de beste treffer in de kennisregistratie is het uitgangspunt',
         adres: 'een straat met een huisnummer en een plaats; staat er een rijksmonument op dat adres (via het BAG-verblijfsobject), dan het overzicht daarvan, anders alles binnen 50 m van het adres',
@@ -110,13 +110,21 @@ export async function plekApi(url, basis, opties = {}) {
     vorm: d.vorm?.map(v => v.label), catalogusnummer: d.catalogus,
     gevondenVia: [...d.via], staatOokIn: [...d.bronnen].filter(b => b !== d.bron),
   }));
+  // De vondsten bij het onderzoek (stap 3h): per zaaknummer het onderzoeksgebied, de rapporten en wat er gevonden is.
+  const vondstenBijOnderzoek = (uit.onderzoeken ?? []).map(o => schoon({
+    zaaknummer: o.zaak, onderzoeksgebied: o.onderzoeksgebied.uri,
+    rapporten: o.rapporten.map(r => schoon({ titel: r.titel, jaar: r.jaar, link: absoluut(r.link), doi: r.doi ? `https://doi.org/${r.doi}` : null })),
+    vondstlocaties: o.vondstlocaties,
+    vondsten: o.vondsten.map(v => schoon({ wat: v.type, materiaal: v.materiaal, aantal: v.aantal, periode: v.periode, uri: v.uri })),
+    grondsporen: o.grondsporen.map(v => schoon({ wat: v.type, aantal: v.aantal, periode: v.periode, uri: v.uri })),
+  }));
   over.links.pagina = rms.length ? `${site}/#rm=${anker.rm ?? rms[0]}` : anker.punt ? `${site}/#plek=${anker.punt.lat.toFixed(5)},${anker.punt.lon.toFixed(5)}` : `${site}/#dossier=${encodeURIComponent(vraag)}`;
   return antwoord(200, {
     vraag: invoer, gevonden: true,
     titel: benoemd?.naam && benoemd.naam !== '-' ? benoemd.naam : `${anker.klasse} ${anker.rm ?? anker.nummer ?? ''}`.trim(),
     plek: schoon({ lat: anker.punt ? rond(anker.punt.lat) : null, lon: anker.punt ? rond(anker.punt.lon) : null, plaats: uit.plaats, gemeente: groep.find(o => o.gemeente)?.gemeente }),
     sleutels: { rijksmonumentnummers: rms, zaaknummers: zaken, naam: naam || null, plaatsen },
-    aantallen: { objecten: objecten.length, onderdelen: onderdelen.length, bronnen: new Set(onderdelen.map(d => d.bron)).size, metJaartal: metJaar.length },
-    objecten, onderdelen, stappen: uit.stappen, aanroepen, over,
+    aantallen: { objecten: objecten.length, onderdelen: onderdelen.length, bronnen: new Set(onderdelen.map(d => d.bron)).size, metJaartal: metJaar.length, onderzoekenMetVondsten: vondstenBijOnderzoek.filter(o => o.vondstlocaties?.length).length },
+    objecten, onderdelen, vondstenBijOnderzoek, stappen: uit.stappen, aanroepen, over,
   });
 }

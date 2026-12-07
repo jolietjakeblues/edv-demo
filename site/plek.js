@@ -4,6 +4,7 @@
 //   1. de vraag zoeken in de kennisregistratie (alle soorten objecten) en de objecten op dezelfde plek bij elkaar nemen;
 //   2. sleutels verzamelen: rijksmonumentnummers, zaaknummers (SPARQL op rce/cho), de naam en de ligging;
 //   3. met elke sleutel de andere bronnen bevragen; wat via meer sleutels of in meer bronnen gevonden wordt, is één regel;
+//      van een rapport met een zaaknummer ook de vondsten en grondsporen van dat onderzoek (stap 3h);
 //   4. alles op volgorde van tijd.
 import { elastic, sparql } from './api.js';
 import { BRONNEN, WKT, eerste, get } from './bronnen.js';
@@ -159,16 +160,75 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
     try { const n = await werk(); n ? s.klaar(typeof n === 'string' ? n : `${n} gevonden`) : s.niets('niets gevonden'); } catch (e) { s.fout(e); }
   }
 
+  // ---- stap 3h: de vondsten bij het onderzoek. Een rapport met een zaaknummer hoort bij het onderzoeksgebied met
+  // datzelfde zaaknummer in de kennisregistratie (ceo:heeftZaak); daaraan hangen de vondstlocaties, en daaraan de
+  // vondsten en grondsporen (uit Archis). Het zaaknummer is de enige harde sleutel tussen rapport en vondst: gemeten op
+  // 7 december hebben 10.645 van de 46.449 rapporten er een, 6.624 delen het met een onderzoeksgebied, 2.578 met een
+  // onderzoeksgebied dat vondstlocaties heeft. Loopt na stap 3a (de rapporten), naast de andere bronnen.
+  const onderzoeken = [];
+  async function vondstenBijOnderzoek() {
+    const s = stap('3h. Vondsten bij het onderzoek', 'rapport → zaaknummer → onderzoeksgebied → vondstlocatie → vondsten en grondsporen (SPARQL op rce/cho)');
+    const rapporten = [...delen.values()].filter(d => d.zaken?.size);
+    const nummers = [...new Set(rapporten.flatMap(d => [...d.zaken]))].slice(0, 40);
+    if (!nummers.length) { s.niets('geen rapport met een zaaknummer'); return; }
+    try {
+      const rijen = await sparql('Dossier 3h: vondsten bij het onderzoek', 'rce/cho', `PREFIX ceo: <https://linkeddata.cultureelerfgoed.nl/def/ceo#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?zaak ?og ?vl ?ding ?soort ?aantal ?type ?materiaal ?van ?tot WHERE {
+  VALUES ?zaak { ${nummers.map(n => `"${n}"`).join(' ')} }
+  ?z ?q ?zaak . ?k ceo:heeftZaak ?z . ?og ceo:heeftKennisregistratie ?k ; a ceo:ArcheologischOnderzoeksgebied .
+  OPTIONAL { ?og ceo:bevatObject ?vl . ?vl a ceo:Vondstlocatie .
+    OPTIONAL { ?vl ceo:bevatObject ?ding . ?ding a ?soort . FILTER(?soort IN (ceo:Vondsten, ceo:Grondsporen))
+      OPTIONAL { ?ding ceo:aantalVondsten|ceo:aantalGrondsporen ?aantal }
+      OPTIONAL { ?ding ceo:heeftType/ceo:heeftTypeNaam/skos:prefLabel ?type FILTER(LANG(?type) = "nl") }
+      OPTIONAL { ?ding ceo:heeftMateriaal/ceo:heeftMateriaalNaam/skos:prefLabel ?materiaal FILTER(LANG(?materiaal) = "nl") }
+      OPTIONAL { ?ding ceo:heeftGebeurtenis/ceo:heeftDatering ?d .
+        OPTIONAL { ?d ceo:heeftBeginDatering/ceo:heeftPeriode/skos:prefLabel ?van FILTER(LANG(?van) = "nl") }
+        OPTIONAL { ?d ceo:heeftEindDatering/ceo:heeftPeriode/skos:prefLabel ?tot FILTER(LANG(?tot) = "nl") } }
+    } }
+} LIMIT 3000`);
+      // Eén onderzoek per zaaknummer en onderzoeksgebied; een vondst of grondspoor telt één keer (een begrip met twee
+      // labels geeft twee rijen).
+      const per = new Map();
+      for (const r of rijen) {
+        const sleutel = `${r.zaak}|${r.og}`;
+        if (!per.has(sleutel)) per.set(sleutel, { zaak: r.zaak, onderzoeksgebied: { uri: r.og, nummer: r.og.split('/').pop() }, locaties: new Set(), dingen: new Map() });
+        const o = per.get(sleutel);
+        if (r.vl) o.locaties.add(r.vl);
+        if (r.ding && !o.dingen.has(r.ding)) o.dingen.set(r.ding, { soort: /Vondsten$/.test(r.soort) ? 'vondst' : 'grondspoor', uri: r.ding, type: r.type ?? null, materiaal: r.materiaal ?? null,
+          aantal: r.aantal == null ? null : Number(r.aantal), periode: r.van && r.tot && r.van !== r.tot ? `${r.van} tot ${r.tot}` : r.van ?? r.tot ?? null });
+      }
+      for (const o of per.values()) {
+        const dingen = [...o.dingen.values()];
+        onderzoeken.push({ zaak: o.zaak, onderzoeksgebied: o.onderzoeksgebied, vondstlocaties: [...o.locaties],
+          rapporten: rapporten.filter(d => d.zaken.has(o.zaak)).map(d => ({ titel: d.titel, jaar: d.jaar, link: d.link, doi: d.doi })),
+          vondsten: dingen.filter(x => x.soort === 'vondst'), grondsporen: dingen.filter(x => x.soort === 'grondspoor') });
+      }
+      // Met vondstlocaties eerst, daarbinnen het nieuwste rapport eerst.
+      onderzoeken.sort((a, b) => (b.vondstlocaties.length > 0) - (a.vondstlocaties.length > 0) || (b.rapporten[0]?.jaar ?? 0) - (a.rapporten[0]?.jaar ?? 0));
+      const met = onderzoeken.filter(o => o.vondstlocaties.length);
+      const tel = k => met.reduce((n, o) => n + o[k].length, 0);
+      if (!onderzoeken.length) s.niets(`${nummers.length} zaaknummer(s) bij de rapporten; geen daarvan hoort bij een onderzoeksgebied in de kennisregistratie`);
+      else if (!met.length) s.niets(`${onderzoeken.length} onderzoeksgebied(en) via ${nummers.length} zaaknummer(s); geen daarvan heeft vondstlocaties`);
+      else s.klaar(`${nummers.length} zaaknummer(s) bij de rapporten → ${onderzoeken.length} onderzoeksgebied(en), ${met.length} met vondsten: ${tel('vondstlocaties')} vondstlocatie(s), ${tel('vondsten')} soorten vondsten, ${tel('grondsporen')} soorten grondsporen`);
+    } catch (e) { s.fout(e); }
+  }
+
   await Promise.all([
     bronStap('3a. Archeologische rapporten (AKB)', 'via zaaknummer, via naam, en binnen 500 m', async () => {
       const b = bron('akb'), A = k => veld('akb-elastic', k);
-      const zet = (h, via) => { const k = b.kaart(h._source); voegToe(`akb:${eerste(h._source, A('akbNummer')) ?? h._id}`, { soort: 'rapport', bron: 'AKB', kleur: b.kleur, jaar: jaarVan(h._source, 'akb-elastic'), titel: k.titel, sub: k.sub, link: k.link, doi: k.doi }, via); };
+      // De zaaknummers van het rapport zelf gaan mee: daarmee zoekt stap 3h het onderzoek en de vondsten erbij.
+      const zet = (h, via) => {
+        const k = b.kaart(h._source);
+        const d = voegToe(`akb:${eerste(h._source, A('akbNummer')) ?? h._id}`, { soort: 'rapport', bron: 'AKB', kleur: b.kleur, jaar: jaarVan(h._source, 'akb-elastic'), titel: k.titel, sub: k.sub, link: k.link, doi: k.doi }, via);
+        for (const z of get(h._source, A('zaakidentificatie'))) if (/^\d{10}$/.test(z)) (d.zaken ??= new Set()).add(z);
+      };
       const [z, n, p] = await Promise.all([opTerm(b, 'Dossier 3a: AKB op zaaknummer', A('zaakidentificatie'), zaken), opNaam(b, 'Dossier 3a: AKB'), opPlek(b, 'Dossier 3a: AKB binnen 500 m', 500)]);
       for (const h of z) zet(h, `zaaknummer ${get(h._source, A('zaakidentificatie')).find(x => zaken.includes(x)) ?? ''}`);
       for (const h of n.hits) zet(h, n.hoe);
       for (const h of p) zet(h, 'binnen 500 m');
       return `${z.length} via zaaknummer, ${n.hits.length} via naam, ${p.length} binnen 500 m`;
-    }),
+    }).then(vondstenBijOnderzoek),
     bronStap('3b. Bibliotheek', 'via rijksmonumentnummer en via naam; een rapport dat ook in de AKB staat (zelfde catalogusnummer) wordt één regel', async () => {
       const b = bron('bib'), B = k => veld('bibliotheek-elastic', k);
       const [r, n] = await Promise.all([opTerm(b, 'Dossier 3b: bibliotheek op monumentnummer', B('rijksmonumentnummer'), rms), opNaam(b, 'Dossier 3b: bibliotheek')]);
@@ -231,5 +291,5 @@ SELECT DISTINCT ?obj ?zaak WHERE { VALUES ?obj { ${groep.slice(0, 40).map(o => `
   const meerBronnen = alle.filter(d => d.bronnen.size > 1).length, meerSleutels = alle.filter(d => d.via.size > 1).length;
   s4.klaar(`${alle.length} onderdelen uit ${new Set(alle.map(d => d.bron)).size} bronnen; ${meerBronnen} in AKB én bibliotheek, ${meerSleutels} via meer dan één sleutel gevonden`);
 
-  return { gevonden: true, vraag, rmAnker, opPunt, anker, benoemd, naam, plaats, plaatsen, groep, rms, zaken, alle, metJaar, zonder, stappen };
+  return { gevonden: true, vraag, rmAnker, opPunt, anker, benoemd, naam, plaats, plaatsen, groep, rms, zaken, alle, metJaar, zonder, onderzoeken, stappen };
 }

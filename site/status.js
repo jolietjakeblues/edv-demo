@@ -287,6 +287,19 @@ SELECT (COUNT(DISTINCT ?dataset) AS ?n) WHERE { ?dataset schema:publisher <https
       const n = kapot.hits.total.value, t = alle.hits.total.value;
       return { oordeel: n ? 'letop' : 'ok', meting: `${nl(n)} van ${nl(t)}`, toelichting: 'De links naar archisarchief.cultureelerfgoed.nl geven 503 (status van de projectie, 20 november). De PDF’s komen in de demo via DANS.' };
     }],
+    ['Rapporten met een zaaknummer', 'akb/akb-elastic, zaakidentificatie', async () => {
+      const veld = 'https://linkeddata cultureelerfgoed nl/def/akb-elastic#';
+      const heeft = naam => ({ filter: { exists: { field: `${veld}${naam}` } } });
+      const r = await elastic('Kwaliteit: AKB-rapporten met een zaaknummer', 'akb/akb-elastic/services/AKB', { size: 0, track_total_hits: true,
+        aggs: { zaak: heeft('zaakidentificatie'), melding: heeft('onderzoeksmeldingnummer'), archis: heeft('archisnummer') } });
+      const t = r.hits.total.value, a = r.aggregations, n = a.zaak.doc_count;
+      return { oordeel: n < t ? 'letop' : 'ok', meting: `${nl(n)} van ${nl(t)} (${Math.round(100 * n / t)}%)`,
+        toelichting: `Het zaaknummer is de enige sleutel van een rapport naar het onderzoek en de vondsten in rce/cho. Het veld onderzoeksmeldingnummer is bij ${nl(a.melding.doc_count)} rapporten gevuld (deels met een streepje of n.v.t.) en het Archisnummer bij ${nl(a.archis.doc_count)}; die twee nummers hebben in rce/cho geen tegenhanger.` };
+    }],
+    ['Rapporten die via het zaaknummer aan een onderzoek hangen', 'akb/akb-elastic naast rce/cho', async () => ({
+      oordeel: 'info', meting: '6.624 van 46.449 (14%)',
+      toelichting: ['Gemeten op 7 december (niet live: vraagt een vergelijking van 10.297 zaaknummers met 59.582 onderzoeksgebieden over twee endpoints). Bij 2.578 rapporten (5,5%) heeft dat onderzoeksgebied ook vondstlocaties; alleen daar toont het overzicht vondsten en grondsporen bij het rapport. Advies voor de ETL: neem het oude onderzoeksmeldingnummer mee naar het onderzoeksgebied in rce/cho, dan komt er een tweede sleutel bij voor de ongeveer 20.000 rapporten met zo’n nummer. ',
+        link('#dossier=Huis%20de%20Groote%20Scheere', 'voorbeeld: Huis de Groote Scheere')] })],
   ];
   const gemeenten = [
     ['Nieuwe gemeenten met een eigen grens', 'rce/gemeentegeschiedenis: Overbetuwe, Molenwaard, Westerkwartier, Súdwest-Fryslân, Kaag en Braassem', async () => {

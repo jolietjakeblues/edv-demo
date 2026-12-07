@@ -65,7 +65,37 @@ export async function toonDossier(scherm, vraag, ingebed = null) {
   });
   if (uit.gestopt || uit.fout) return;
   if (!uit.gevonden) { kern.append(el('p', null, link(`#zoek=${encodeURIComponent(vraag)}`, 'Zoek deze vraag per bron →'))); return; }
-  const { rmAnker, naam, groep, alle, metJaar, zonder } = uit;
+  const { rmAnker, naam, groep, alle, metJaar, zonder, onderzoeken } = uit;
+
+  // Vondsten bij het onderzoek (stap 3h in plek.js): van een rapport via het zaaknummer naar het onderzoeksgebied in de
+  // kennisregistratie, en van daar naar de vondstlocaties met hun vondsten en grondsporen (uit Archis).
+  function tekenOnderzoeken() {
+    const met = onderzoeken.filter(o => o.vondstlocaties.length), zonderVondst = onderzoeken.filter(o => !o.vondstlocaties.length);
+    const periode = p => p ?? '';
+    const tabel = (kop, rijen) => {
+      const t = el('table', 'vondsten', el('thead', null, el('tr', null, kop.map(k => el('th', null, k)))));
+      const tb = el('tbody'); t.append(tb);
+      for (const r of rijen.slice(0, 15)) tb.append(el('tr', null, r.map((c, i) => el('td', i === kop.length - 2 ? 'getal' : null, c))));
+      if (rijen.length > 15) tb.append(el('tr', null, el('td', 'bronregel', `en nog ${nl(rijen.length - 15)}`)));
+      return t;
+    };
+    const sectie = el('section', 'onderzoeken', el('h2', null, met.length ? `Vondsten bij het onderzoek (${met.length})` : 'Vondsten bij het onderzoek: geen'),
+      el('p', 'bronregel', 'Van rapport naar vondst via het zaaknummer. Dat nummer staat bij het rapport (AKB) en bij het onderzoeksgebied in de kennisregistratie; aan het onderzoeksgebied hangen de vondstlocaties, met de vondsten en grondsporen uit Archis.'));
+    for (const o of met) {
+      const r = o.rapporten[0], n = o.vondstlocaties.length;
+      sectie.append(el('div', 'onderzoek',
+        el('p', 'keten', el('span', 'stap', el('span', 'bronlabel akb', 'rapport'), ' ', r ? link(r.link, kort(`${r.titel ?? '(zonder titel)'}${r.jaar ? ` (${r.jaar})` : ''}`, 110)) : 'rapport', o.rapporten.length > 1 ? el('span', 'bronregel', ` en nog ${o.rapporten.length - 1}`) : ''),
+          el('span', 'pijl', '→'), el('span', 'chip k-zaak', `zaak ${o.zaak}`),
+          el('span', 'pijl', '→'), el('span', 'stap', link(o.onderzoeksgebied.uri, `onderzoeksgebied ${o.onderzoeksgebied.nummer}`)),
+          el('span', 'pijl', '→'), el('span', 'stap', n === 1 ? link(o.vondstlocaties[0], `vondstlocatie ${o.vondstlocaties[0].split('/').pop()}`) : `${nl(n)} vondstlocaties`)),
+        o.vondsten.length ? [el('h3', null, `Vondsten (${nl(o.vondsten.length)} soorten)`), tabel(['Wat', 'Materiaal', 'Aantal', 'Periode'], o.vondsten.map(v => [v.type ?? '—', v.materiaal ?? '—', v.aantal == null ? '—' : nl(v.aantal), periode(v.periode)]))] : el('p', 'bronregel', 'Bij deze vondstlocatie staan geen vondsten.'),
+        o.grondsporen.length ? [el('h3', null, `Grondsporen (${nl(o.grondsporen.length)} soorten)`), tabel(['Wat', 'Aantal', 'Periode'], o.grondsporen.map(v => [v.type ?? '—', v.aantal == null ? '—' : nl(v.aantal), periode(v.periode)]))] : ''));
+    }
+    if (zonderVondst.length) sectie.append(el('p', 'bronregel', met.length ? 'Ook via een zaaknummer gevonden, maar zonder vondstlocaties: ' : 'Via een zaaknummer gevonden, maar zonder vondstlocaties: ',
+      zonderVondst.slice(0, 8).flatMap((o, i) => [i ? ', ' : '', link(o.onderzoeksgebied.uri, `onderzoeksgebied ${o.onderzoeksgebied.nummer}`), ` (zaak ${o.zaak})`]), zonderVondst.length > 8 ? ` en nog ${zonderVondst.length - 8}` : '', '.'));
+    if (met.length) sectie.append(el('p', 'bronregel', 'De aantallen en namen staan zo in de kennisregistratie. 999 en 9.999 zijn daar vermoedelijk een code voor “niet geteld”.'));
+    return sectie;
+  }
 
   const regel = d => {
     const li = el('li', 'deel');
@@ -87,6 +117,7 @@ export async function toonDossier(scherm, vraag, ingebed = null) {
     }] : null,
     groep.some(o => o.geom) ? ['GeoJSON (de objecten op de plek)', () => `${nl(bewaarGeoJson(deel, groep.map(o => ({ geom: o.geom, soort: o.klasse, naam: o.naam ?? '', nummer: o.nummer ?? '', rijksmonumentnummer: o.rm ?? '', plaats: o.plaats ?? '', gemeente: o.gemeente ?? '', uri: o.uri }))))} objecten met een ligging`] : null,
   ].filter(Boolean)));
+  if (onderzoeken.length) lijst.append(tekenOnderzoeken());
   if (metJaar.length) lijst.append(el('h2', null, `Door de tijd (${metJaar.length})`), el('ul', 'delen', metJaar.map(regel)));
   if (!alle.length) lijst.append(el('p', 'leeg', 'Niets gevonden in de andere bronnen.'));
   if (zonder.length) lijst.append(el('h2', null, `Zonder jaartal (${zonder.length})`), el('ul', 'delen', zonder.map(regel)));

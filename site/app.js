@@ -106,8 +106,19 @@ const PDOK = 'https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/E
 function maakKaart(id) {
   const map = L.map(id, { scrollWheelZoom: false }).setView([52.1, 5.3], 7);
   L.tileLayer(PDOK, { minZoom: 6, maxZoom: 19, attribution: 'Kaart: PDOK / Kadaster' }).addTo(map);
+  // De kaart verandert van maat met het venster, met het paneel API-verkeer en met de indeling (op een breed scherm
+  // staat hij links vast in beeld, zie "kaart links" in style.css). Leaflet merkt alleen het venster op.
+  // Staat de kaart vast in beeld, dan zoomt het muiswiel; in de schuivende pagina niet (dan schuift de pagina).
+  const vak = map.getContainer();
+  new ResizeObserver(() => {
+    if (!vak.isConnected) return;
+    map.invalidateSize();
+    map.scrollWheelZoom[kaartStaatVast(vak) ? 'enable' : 'disable']();
+  }).observe(vak);
   return map;
 }
+// Staat de kaart links vast in beeld (breed scherm), of in de pagina zelf (smal scherm)?
+const kaartStaatVast = kaart => getComputedStyle(kaart.closest('.kaartvak') ?? kaart).position === 'sticky';
 function tekenGeometrie(laag, geom, kleur, popup) {
   if (!geom) return null;
   const v = geom.kind === 'vlak'
@@ -359,7 +370,7 @@ function toonZoek(q) {
   if (!q) {
     // Leeg scherm (na Reset): alleen de zoekbalk. Geen kaart, geen kolommen en geen vragen aan de bronnen;
     // de lijst met gebieden wordt pas opgehaald als iemand hem aanraakt, zodat het API-verkeer leeg blijft.
-    $('zoekkaart').hidden = true;
+    $('zoekkaartvak').hidden = true;
     document.querySelectorAll('#scherm .stappenbalk li.nu')[1]?.classList.remove('nu');
     gebiedskeuze(true);
     $('q').focus();
@@ -380,8 +391,8 @@ function toonZoek(q) {
   ], el('span', 'bronregel', 'of open ', ogcLink)));
   const gv = leesGebiedsvraag(q);
   // Een adres (straat en huisnummer): de Locatieserver van PDOK geeft het punt en het BAG-verblijfsobject, en daarmee
-  // het rijksmonument op dat adres. Het vak staat boven de kaart; de kolommen zoeken gewoon op de woorden.
-  if (!gv && lijktAdres(q)) { const vak = el('section', 'zoekset adres'); vak.hidden = true; $('zoekkaart').before(vak); adresVak(q, vak); }
+  // het rijksmonument op dat adres. Het vak staat boven de treffers; de kolommen zoeken gewoon op de woorden.
+  if (!gv && lijktAdres(q)) { const vak = el('section', 'zoekset adres'); vak.hidden = true; $('zoekkaartvak').before(vak); adresVak(q, vak); }
   if (!gv && !/^gemeente\s/i.test(q)) { const a = el('a', null, `Alles over “${q}” in één overzicht →`); a.href = `#dossier=${encodeURIComponent(q)}`; $('zoekform').after(el('p', 'naar-dossier', a, el('span', 'bronregel', ' of kies hieronder een treffer'))); }
   const zoek = (set, naamBijNummer = '', puntBijNummer = null, gebied = null) => {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set, naamBijNummer, puntBijNummer, gebied));
@@ -680,8 +691,9 @@ async function blokComplex(uri, map, kop, eigenPunt) {
       for (const m of leden) if (!m.zelf && m.geom) tekenGeometrie(laag, { kind: 'punt', point: m.geom.point }, '#6a1b9a',
         el('div', 'buurtpopup', el('strong', null, kort(m.k.titel, 100)), el('div', 'bronregel', `${m.functie ?? 'monument'} in complex ${titel}${m.hoofd ? ' (hoofdobject)' : ''}`), m.k.rm ? objectLink(m.k.rm) : ''));
       const opKaart = laag.getLayers().length;
-      const toon = el('button', 'knop', 'Toon het hele complex op de kaart ↑'); toon.type = 'button';
-      toon.addEventListener('click', () => { const vak = laag.getBounds(); if (eigenPunt) vak.extend([eigenPunt.lat, eigenPunt.lon]); map.fitBounds(vak.pad(0.15), { maxZoom: 18 }); laag.bringToFront(); $('objectkaart').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      const toon = el('button', 'knop', 'Toon het hele complex op de kaart'); toon.type = 'button';
+      // Staat de kaart links vast in beeld, dan hoeft de pagina er niet naartoe te schuiven.
+      toon.addEventListener('click', () => { const vak = laag.getBounds(); if (eigenPunt) vak.extend([eigenPunt.lat, eigenPunt.lon]); map.fitBounds(vak.pad(0.15), { maxZoom: 18 }); laag.bringToFront(); if (!kaartStaatVast($('objectkaart'))) $('objectkaart').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
       b.inhoud.replaceChildren(
         opKaart ? el('p', null, toon, el('span', 'bronregel', ` ${nl(opKaart)} andere ${opKaart === 1 ? 'monument staat' : 'monumenten staan'} paars op de kaart.`)) : '',
         el('ul', 'objecten', leden.slice(0, 10).map(regel)),
