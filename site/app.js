@@ -12,7 +12,8 @@ import { toonAanwas } from './aanwas.js';
 import { openDans } from './dans.js';
 import { zoekSoepel } from './zoek.js';
 import { toonDossier } from './dossier.js';
-import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, monumentenOpKaart, zoekInGebied, ligtIn, gebiedVanTreffer, functiesIn } from './gebied.js';
+import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, monumentenOpKaart, zoekInGebied, ligtIn, gebiedVanTreffer, functiesIn,
+  zoekGezichten, samen, samenCode, inDezelfdePlaats, raaktAan, tellingPerDeel, MAX_SAMEN } from './gebied.js';
 import { muurschilderingen, BRON_MUUR } from './muur.js';
 import { vanCeoNaarDocument, padTekst, DIEPTE } from './projectie.js';
 import { bewaarCsv, bewaarGeoJson, downloadbalk, downloadsVoor, wfsAls, laagAls } from './download.js';
@@ -45,6 +46,8 @@ function el(tag, cls, ...kids) {
   for (const k of kids.flat()) if (k != null && k !== false) n.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return n;
 }
+// De inhoud van een element vervangen; lijsten worden uitgevouwen, lege plekken vervallen.
+const vul = (n, ...kids) => n.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false && k !== ''));
 const link = (href, tekst) => { if (!href) return el('span', null, tekst); const a = el('a', null, tekst); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
 const nl = n => Number(n).toLocaleString('nl-NL');
 // Highlight van Elastic: markeringen als \u0001…\u0002, de rest als tekst (geen HTML uit de bron).
@@ -267,25 +270,65 @@ function zoekBron(bron, q, kaartLaag, set, naamBijNummer = '', puntBijNummer = n
   return kolom;
 }
 
-// Keuzelijst met alle gezichten en werelderfgoed: "welke monumenten liggen in …" is dan één klik.
-// uitgesteld: de lijst pas ophalen als de keuzelijst wordt aangeraakt (het lege scherm na Reset).
-function gebiedskeuze(kg, uitgesteld = false) {
-  if (!kg) return;
-  kg.addEventListener('change', () => { if (kg.value) location.hash = `zoek=${kg.value}`; });
-  let gevuld = false;
-  const vul = () => {
-    if (gevuld) return;
-    gevuld = true;
-    gebiedenLijst().then(lijst => {
-      for (const [titel, soorten] of [['Werelderfgoed', ['werelderfgoed', 'bufferzone']], ['Beschermde stads- en dorpsgezichten', ['gezicht']]]) {
-        const groep = document.createElement('optgroup'); groep.label = titel;
-        for (const g of lijst.filter(x => soorten.includes(x.soort))) { const o = el('option', null, g.soort === 'bufferzone' ? `${g.naam} (bufferzone)` : g.naam); o.value = g.code; groep.append(o); }
-        kg.append(groep);
-      }
-    }).catch(() => { gevuld = false; });
+// Een gebied kiezen. Werelderfgoed en gezichten apart, want ze worden anders gezocht:
+//   werelderfgoed  twaalf knoppen, één per werelderfgoed (de bufferzone is een schakelaar op de pagina van het gebied);
+//   gezicht        een typveld dat zoekt op naam, plaats, gemeente en provincie, met de treffers per gemeente.
+// uitgesteld: de lijst pas ophalen als iemand de kiezer aanraakt (het lege scherm na Reset).
+function gebiedskeuze(uitgesteld = false) {
+  const we = $('kies-we'), veld = $('kies-gezicht'), keuze = $('gezicht-keuze'), form = $('gezichtform');
+  if (!we || !veld) return { markeer() {} };
+  let klaar = null, actief = null;
+  const zetActief = () => we.querySelectorAll('a.chip').forEach(a => a.classList.toggle('aan', a.dataset.nummer === actief));
+  const laad = () => (klaar ??= gebiedenLijst().then(lijst => {
+    we.replaceChildren(...lijst.filter(g => g.soort === 'werelderfgoed').map(g => {
+      const a = el('a', 'chip', g.naam); a.href = `#zoek=${g.code}`; a.dataset.nummer = g.nummer;
+      a.title = [g.type, g.anderezone ? 'met bufferzone' : ''].filter(Boolean).join(', ');
+      return a;
+    }));
+    zetActief();
+    return lijst;
+  }).catch(e => { klaar = null; we.replaceChildren(el('span', 'foutmelding', `De lijst is niet geladen: ${e.message}`)); throw e; }));
+  $('toon-we')?.addEventListener('click', () => laad().catch(() => {}));
+  if (!uitgesteld) laad().catch(() => {});
+
+  const dicht = () => { keuze.hidden = true; veld.setAttribute('aria-expanded', 'false'); };
+  const toon = async () => {
+    const t = veld.value.trim();
+    if (t.length < 2) return dicht();
+    const lijst = await laad().catch(() => null);
+    if (!lijst || veld.value.trim() !== t) return;
+    const { niveau, treffers } = zoekGezichten(t, lijst, { begin: true });
+    const MAX = 60, groepen = new Map();
+    for (const g of treffers.slice(0, MAX)) { const k = g.gemeenten[0] ?? ''; if (!groepen.has(k)) groepen.set(k, []); groepen.get(k).push(g); }
+    const rijen = [...groepen].sort(([a], [b]) => a.localeCompare(b, 'nl')).map(([gemeente, groep]) => {
+      const code = samenCode(groep), alle = code ? el('a', 'samen', `alle ${groep.length} samen →`) : null;
+      if (alle) alle.href = `#zoek=${code}`;
+      return el('li', null,
+        el('p', 'groep', el('strong', null, gemeente ? `Gemeente ${gemeente}` : 'Gemeente onbekend'), groep[0].provincie ? `, ${groep[0].provincie} ` : ' ', alle),
+        el('ul', null, groep.map(g => { const a = el('a', null, g.naam); a.href = `#zoek=${g.code}`; return el('li', null, a, g.type ? el('span', 'bronregel', ` ${g.type.toLowerCase()}`) : ''); })));
+    });
+    const kop = !treffers.length ? `Geen gezicht gevonden met “${t}”. Typ een plaats, gemeente of provincie.`
+      : `${nl(treffers.length)} ${treffers.length === 1 ? 'gezicht' : 'gezichten'} ${{ plaats: 'op naam of plaats', gemeente: 'in deze gemeente', provincie: 'in deze provincie', naam: 'op een deel van de naam' }[niveau]}${treffers.length > MAX ? `; de eerste ${MAX} staan hier, typ verder voor minder` : ''}`;
+    vul(keuze, el('p', 'bronregel', kop), el('ul', 'groepen', rijen));
+    keuze.hidden = false; veld.setAttribute('aria-expanded', 'true');
   };
-  if (!uitgesteld) return vul();
-  for (const soort of ['pointerenter', 'focus']) kg.addEventListener(soort, vul);
+  veld.addEventListener('input', toon);
+  veld.addEventListener('focus', () => { laad().catch(() => {}); toon(); });
+  veld.addEventListener('keydown', ev => { if (ev.key === 'Escape') dicht(); });
+  form.addEventListener('focusout', ev => { if (!form.contains(ev.relatedTarget)) setTimeout(dicht, 200); });
+  // Enter: wat de lijst onder het veld toont. Eén gezicht, of de gezichten van één plaats of gemeente samen; anders
+  // gaat de vraag als "gezichten <tekst>" het zoekscherm in, en dat laat kiezen.
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const t = veld.value.trim();
+    if (!t) return;
+    const lijst = await laad().catch(() => null);
+    const { treffers } = lijst ? zoekGezichten(t, lijst, { begin: true }) : { treffers: [] };
+    const bijeen = treffers.length > 1 && treffers.length <= MAX_SAMEN ? samen(treffers) : null;
+    location.hash = `zoek=${treffers.length === 1 ? treffers[0].code : bijeen?.plek ? bijeen.code : encodeURIComponent(`gezichten ${t}`)}`;
+  });
+  // Het gekozen werelderfgoed krijgt een gevulde knop.
+  return { markeer(g) { actief = g.soort === 'gezicht' ? null : g.nummer; zetActief(); } };
 }
 
 // Zoeken op adres (adres.js): per adres de rijksmonumenten die er staan, of anders de weg naar het overzicht van de plek.
@@ -313,13 +356,12 @@ function toonZoek(q) {
   $('q').value = q;
   if (!/^gemeente\s/i.test(q)) laatsteVraag = q;
   $('zoekform').addEventListener('submit', ev => { ev.preventDefault(); const v = $('q').value.trim(); if (v) location.hash = `zoek=${encodeURIComponent(v)}`; });
-  const kg = $('kies-gebied');
   if (!q) {
     // Leeg scherm (na Reset): alleen de zoekbalk. Geen kaart, geen kolommen en geen vragen aan de bronnen;
     // de lijst met gebieden wordt pas opgehaald als iemand hem aanraakt, zodat het API-verkeer leeg blijft.
     $('zoekkaart').hidden = true;
     document.querySelectorAll('#scherm .stappenbalk li.nu')[1]?.classList.remove('nu');
-    gebiedskeuze(kg, true);
+    gebiedskeuze(true);
     $('q').focus();
     return;
   }
@@ -345,61 +387,124 @@ function toonZoek(q) {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set, naamBijNummer, puntBijNummer, gebied));
     for (const n of NOG_NIET) kolommen.append(el('article', 'kolom grijs', el('header', null, el('h2', null, n.naam), el('p', null, n.reden))));
   };
-  gebiedskeuze(kg);
+  const kiezer = gebiedskeuze();
   // "stadsgezicht Dordrecht", "werelderfgoed Beemster", "gezicht:1496": een gebied. Dan is de vraag: wat ligt erin?
   if (gv) {
     const info = el('section', 'zoekset gebied', el('p', 'laden', 'Gebied opzoeken…'));
     kolommen.before(info);
     const tekst = el('a', null, `zoek “${q}” als gewone tekst`); tekst.href = `#zoek=${encodeURIComponent(`"${q.replace(/"/g, '')}"`)}`;
-    const chip = g => { const a = el('a', 'chip', `${g.naam} (${g.label})`); a.href = `#zoek=${g.code}`; return a; };
+    const naar = (cls, label, vraag) => { const a = el('a', cls, label); a.href = `#zoek=${encodeURIComponent(vraag)}`; return a; };
+    // Bij een gezicht alleen de naam; bij werelderfgoed staat erbij welke zone het is.
+    const chip = g => naar('chip', g.soort === 'gezicht' ? g.naam : `${g.naam} (${g.label})`, g.code);
     (async () => {
-      const { gekozen, andere, functie } = kiesGebied(gv, await gebiedenLijst());
+      const lijst = await gebiedenLijst();
+      const { gekozen, andere, functie } = kiesGebied(gv, lijst);
       if (!gekozen) {
-        info.replaceChildren(el('h2', null, 'Welk gebied bedoel je?'),
-          el('p', null, gv.naam ? `Geen gezicht of werelderfgoed gevonden met “${gv.naam}”. ` : 'Kies een gebied; dan zoekt de pagina wat erin ligt. ', gv.code ? '' : tekst),
-          el('p', 'chips', andere.slice(0, 40).map(chip)),
-          andere.length > 40 ? el('p', 'bronregel', `En nog ${andere.length - 40}: kies uit de lijst “Kies een gebied” hierboven.`) : '');
+        // Kiezen: werelderfgoed als knoppen; gezichten per gemeente, en bij heel veel eerst per provincie.
+        const gezichten = andere.filter(g => g.soort === 'gezicht'), rest = andere.filter(g => g.soort !== 'gezicht');
+        const groepeer = (rijen, sleutel) => { const m = new Map(); for (const g of rijen) { const k = sleutel(g) ?? 'onbekend'; if (!m.has(k)) m.set(k, []); m.get(k).push(g); } return [...m].sort(([x], [y]) => x.localeCompare(y, 'nl')); };
+        const keuze = gezichten.length > 80
+          ? el('p', 'functies', el('strong', null, 'Per provincie: '), groepeer(gezichten, g => g.provincie).map(([prov, groep]) => naar('chip', `${prov} ${groep.length}`, `gezichten provincie ${prov}`)))
+          : groepeer(gezichten, g => g.gemeenten[0]).map(([gemeente, groep]) => {
+            const code = samenCode(groep);
+            return el('p', 'functies', el('strong', null, `${gemeente}: `), groep.map(chip), code ? naar('chip samen', `alle ${groep.length} samen →`, code) : '');
+          });
+        vul(info, el('h2', null, 'Welk gebied bedoel je?'),
+          el('p', null, andere.length ? (gv.naam ? `“${gv.naam}” past op ${nl(andere.length)} gebieden. ` : 'Kies een gebied; dan zoekt de pagina wat erin ligt. ')
+            : `Geen gezicht of werelderfgoed gevonden met “${gv.naam ?? gv.code}”. `, gv.code ? '' : tekst),
+          rest.length ? el('p', 'functies', el('strong', null, 'Werelderfgoed: '), rest.map(chip)) : '', keuze);
         return;
       }
-      if (kg) kg.value = gekozen.code;
       const g = await laadGebied(gekozen);
+      kiezer.markeer(g);
+      const delen = g.delen ?? [g], wereld = g.soort !== 'gezicht';
       // Het gebied onder de monumenten, en niet klikbaar: anders vangt het vlak de klik op een monument af.
       if (!map.getPane('gebied')) map.createPane('gebied').style.zIndex = 350;
-      const vlak = geometryFor({ [WKT]: [g.wkt] });
-      if (vlak) L.polygon(vlak.polygons, { pane: 'gebied', interactive: false, color: '#39870c', weight: 2, fillOpacity: 0.08 }).addTo(laag);
-      const [mon, functies] = await Promise.all([monumentenIn(g, functie), functiesIn(g).catch(() => [])]);
+      const tekenVlak = (deel, stijl, metNaam) => {
+        const vlak = geometryFor({ [WKT]: [deel.wkt] });
+        if (!vlak) return;
+        const laagje = L.polygon(vlak.polygons, { pane: 'gebied', interactive: false, color: '#39870c', weight: 2, fillOpacity: 0.08, ...stijl }).addTo(laag);
+        if (metNaam) laagje.bindTooltip(deel.naam, { permanent: true, direction: 'center', className: 'gebiedlabel' });
+      };
+      for (const deel of delen) tekenVlak(deel, {}, g.samen);
+      const [mon, verdeling] = await Promise.all([monumentenIn(g, functie), functiesIn(g).catch(() => ({ functies: [], gemeenten: [] }))]);
+      const { functies, gemeenten } = verdeling;
       const totaal = functies.reduce((t, f) => t + f.n, 0);
+      const metFunctie = code => (functie?.exact ? `${code} functie:${functie.label}` : code);
       // Wat voor monumenten: per hoofdfunctie een knop; de gekozen functie filtert alle bronnen.
-      const fKnop = f => { const a = el('a', `chip${functie?.exact && functie.label === f.label ? ' aan' : ''}`, `${f.label} ${nl(f.n)}`); a.href = `#zoek=${encodeURIComponent(`${g.code} functie:${f.label}`)}`; return a; };
-      const alle = el('a', `chip${functie ? '' : ' aan'}`, `alle ${nl(totaal || mon.totaal)}`); alle.href = `#zoek=${g.code}`;
-      const kop = functie
-        ? el('p', null, el('strong', null, `In dit gebied liggen ${nl(mon.totaal)} rijksmonumenten met hoofdfunctie “${functie.label}”. `), 'Alle bronnen tonen wat bij die monumenten hoort.')
-        : el('p', null, el('strong', null, `In dit gebied liggen ${nl(mon.totaal)} rijksmonumenten. `), 'De pagina haalt het vlak van het gebied uit de kennisregistratie en vraagt elke bron wat erin ligt. Een bron zonder ligging zoekt via de rijksmonumentnummers in het gebied, en anders op de naam.');
-      info.replaceChildren(
-        el('h2', null, `${g.label[0].toUpperCase()}${g.label.slice(1)}: ${g.naam}`),
-        kop,
+      const fKnop = f => naar(`chip${functie?.exact && functie.label === f.label ? ' aan' : ''}`, `${f.label} ${nl(f.n)}`, `${g.code} functie:${f.label}`);
+      const alle = naar(`chip${functie ? '' : ' aan'}`, `alle ${nl(functie ? totaal : mon.totaal)}`, g.code);
+      const waar = g.samen ? `In deze ${delen.length} gezichten samen` : 'In dit gebied';
+      const kop = el('p', null, el('strong', null, `${waar} ${mon.totaal === 1 ? 'ligt 1 rijksmonument' : `liggen ${nl(mon.totaal)} rijksmonumenten`}${functie ? ` met hoofdfunctie “${functie.label}”` : ''}. `),
+        functie ? 'Alle bronnen tonen wat bij die monumenten hoort.'
+          : !mon.totaal && !wereld ? 'Een beschermd gezicht beschermt het geheel: het stratenpatroon en de samenhang van de bebouwing. Er hoeft geen rijksmonument in te liggen. De bronnen met een ligging tonen wat er wel ligt; de andere zoeken op de naam.'
+          : 'De pagina haalt het vlak van het gebied uit de kennisregistratie en vraagt elke bron wat erin ligt. Een bron zonder ligging zoekt via de rijksmonumentnummers in het gebied, en anders op de naam.');
+      // Wat is het: nummer, type en waar het ligt.
+      const ligging = g.gemeenten.length ? `gemeente ${g.gemeenten.join(' en ')}${g.provincie ? `, ${g.provincie}` : ''}` : '';
+      const feiten = g.samen ? [ligging] : wereld ? [`werelderfgoednummer ${g.nummer}`, g.type, g.soort === 'bufferzone' ? 'bufferzone' : 'kernzone'] : [`gezichtsnummer ${g.nummer}`, g.type, ligging];
+      // Werelderfgoed: kernzone en bufferzone zijn één werelderfgoed met een schakelaar.
+      const zones = wereld && g.anderezone ? el('div', 'functies', el('strong', null, 'Zone: '),
+        [g, g.anderezone].sort((x, y) => (x.soort === 'bufferzone') - (y.soort === 'bufferzone')).map(z => naar(`chip${z.code === g.code ? ' aan' : ''}`, z.soort === 'bufferzone' ? 'bufferzone' : 'kernzone', z.code)),
+        el('span', 'bronregel', ' De bufferzone is de ring om de kern. Een monument op de grens telt bij de kern.')) : '';
+      // Samengesteld: per gezicht het aantal, en een klik beperkt tot dat ene gezicht.
+      const perDeel = g.samen ? el('div', 'functies', el('strong', null, 'Per gezicht: '), delen.map(d => naar('chip', d.naam, metFunctie(d.code)))) : '';
+      if (g.samen) tellingPerDeel(g, functie).then(telling => vul(perDeel, el('strong', null, 'Per gezicht: '),
+        telling.map(({ deel, n }) => naar('chip', `${deel.naam} ${nl(n)}`, metFunctie(deel.code))), el('span', 'bronregel', ' Klik voor één gezicht.'))).catch(() => {});
+      // De andere gezichten in dezelfde plaats: ook als je via de lijst of een nummer komt. De vlakken als stippellijn.
+      const buren = inDezelfdePlaats(g, lijst);
+      const ookHier = !g.samen && buren.plaats.length ? el('div', 'functies', el('strong', null, `Ook in ${buren.plaatsnaam}: `), buren.plaats.map(chip),
+        samenCode([gekozen, ...buren.plaats]) ? naar('chip samen', `alle ${buren.plaats.length + 1} samen →`, metFunctie(samenCode([gekozen, ...buren.plaats]))) : '') : '';
+      if (ookHier && buren.plaats.length <= MAX_SAMEN) laadGebied(samen(buren.plaats)).then(a => { for (const deel of a.delen ?? [a]) tekenVlak(deel, { dashArray: '6 5', fillOpacity: 0, weight: 1.5 }, true); }).catch(() => {});
+      const meerInGemeente = !wereld && buren.gemeente.length > buren.plaats.length
+        ? el('p', 'bronregel', `In gemeente ${buren.gemeentenaam} liggen ${nl(buren.gemeente.length + delen.length)} gezichten: `, naar(null, 'toon ze allemaal', `gezichten gemeente ${buren.gemeentenaam}`)) : '';
+      // Wat raakt het gebied nog meer: een gezicht in een werelderfgoed, gezichten die aan elkaar grenzen (één vraag).
+      const raakt = el('div', 'functies');
+      raaktAan(g, lijst).then(gevonden => {
+        const al = new Set(buren.plaats.map(x => x.code)), nieuw = gevonden.filter(x => !al.has(x.code));
+        if (!nieuw.length) return;
+        const titel = wereld ? `Gezichten en werelderfgoed in of tegen deze zone (${nieuw.length}): ` : 'Raakt of overlapt: ';
+        vul(raakt, el('strong', null, titel), nieuw.slice(0, 40).map(chip), nieuw.length > 40 ? el('span', 'bronregel', ` en nog ${nieuw.length - 40}`) : '');
+      }).catch(() => {});
+      // Ligt het gebied in meer gemeenten (de Hollandse Waterlinies: 31), dan de verdeling erbij.
+      const perGemeente = gemeenten.length > 1 ? el('div', 'functies', el('strong', null, `In ${gemeenten.length} gemeenten: `), gemeenten.slice(0, 12).map(x => el('span', 'chip', `${x.label} ${nl(x.n)}`)),
+        gemeenten.length > 12 ? el('span', 'bronregel', ` en nog ${gemeenten.length - 12} gemeenten`) : '') : '';
+      const klein = el('p', 'ligt-in');
+      vul(info,
+        el('h2', null, g.samen ? `${g.naam}: ${g.label}` : `${g.label[0].toUpperCase()}${g.label.slice(1)}: ${g.naam}`),
+        el('p', 'bronregel', feiten.filter(Boolean).join(' · ')),
+        zones, kop, klein, perDeel,
         functies.length ? el('div', 'functies', el('strong', null, 'Wat voor monumenten (hoofdfunctie): '), alle, functies.slice(0, 14).map(fKnop),
           functies.length > 14 ? el('span', 'bronregel', ` en nog ${functies.length - 14} andere functies`) : '') : '',
-        andere.length ? el('p', 'chips', 'Ook: ', andere.slice(0, 8).map(chip)) : '',
-        el('p', 'bronregel', 'Functie: de hoofdfunctie uit de kennisregistratie (formeel standpunt van de RCE). ', link(g.uri, 'Het gebied in de LDV'),
-          verwijsLinks(verwijzingen({ klasse: g.soort === 'gezicht' ? 'Gezicht' : 'Werelderfgoed', gezichtsnummer: g.nummer })).flatMap(([t, h]) => [' · ', link(h, t)]), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `de lijst in de doorzoeker`), gv.code ? '' : [' · ', tekst]));
+        perGemeente, ookHier, meerInGemeente, raakt,
+        andere.length ? el('p', 'chips', 'Past ook op: ', andere.slice(0, 8).map(chip)) : '',
+        el('p', 'bronregel', 'Functie: de hoofdfunctie uit de kennisregistratie (formeel standpunt van de RCE). ',
+          g.gemeenten.length && !wereld ? 'Gemeente en plaats: afgeleid uit de rijksmonumenten in het vlak (gebieden.json); het gezicht heeft ze zelf niet. ' : '',
+          g.samen ? delen.flatMap((d, i) => [i ? ' · ' : '', link(d.uri, `${d.naam} in de LDV`)]) : [link(g.uri, 'Het gebied in de LDV'),
+            ...verwijsLinks(verwijzingen({ klasse: wereld ? 'Werelderfgoed' : 'Gezicht', gezichtsnummer: g.nummer })).flatMap(([t, h]) => [' · ', link(h, t)]), ' · ', link(`https://erfgoed-cho-zoekdemo.jolietjakeblues64.workers.dev/?binnen=${g.code}`, `de lijst in de doorzoeker`)],
+          gv.code ? '' : [' · ', tekst]));
       zoek(null, '', null, { g, mon, functie });
       // De rijksmonumenten in het gebied (met de gekozen functie) als punt op de kaart, tot 1.500.
       monumentenOpKaart(g, functie).then(d => {
         const canvas = L.canvas({ padding: 0.5 }), punten = L.layerGroup().addTo(map);
         const C = k => `https://linkeddata cultureelerfgoed nl/def/ceo-elastic#${k}`;
+        const naamVan = s => eerste(s, C('naam')) ?? eerste(s, C('volledigAdres')) ?? `Rijksmonument ${eerste(s, C('rijksmonumentnummer'))}`;
         for (const h of d.hits.hits) {
           const pg = geometryFor(h._source); if (!pg) continue;
           const rm = eerste(h._source, C('rijksmonumentnummer'));
           L.circleMarker([pg.point.lat, pg.point.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 1, fillColor: '#c0392b', fillOpacity: 0.9 })
-            .bindPopup(`<strong>${esc(eerste(h._source, C('naam')) ?? eerste(h._source, C('volledigAdres')) ?? `Rijksmonument ${rm}`)}</strong><br>${esc(eerste(h._source, C('hoofdfunctie')) ?? '')} · rijksmonument ${esc(rm)}<br><a href="#rm=${esc(rm)}">Bekijk overzicht →</a>`).addTo(punten);
+            .bindPopup(`<strong>${esc(naamVan(h._source))}</strong><br>${esc(eerste(h._source, C('hoofdfunctie')) ?? '')} · rijksmonument ${esc(rm)}<br><a href="#rm=${esc(rm)}">Bekijk overzicht →</a>`).addTo(punten);
         }
+        // Een werelderfgoed van één of een paar monumenten (het Woudagemaal, het Rietveld Schröderhuis): direct erheen.
+        if (g.soort === 'werelderfgoed' && !functie && d.hits.hits.length && d.hits.total.value <= 3) vul(klein,
+          el('strong', null, d.hits.total.value === 1 ? 'Dit werelderfgoed is een rijksmonument: ' : 'De rijksmonumenten van dit werelderfgoed: '),
+          d.hits.hits.map(h => { const rm = eerste(h._source, C('rijksmonumentnummer')), a = el('a', 'naar-object', `${naamVan(h._source)} (rijksmonument ${rm}) →`); a.href = `#rm=${rm}`; return a; }));
         // De monumenten in het gebied (dezelfde als de punten op de kaart) als bestand.
         const rijen = d.hits.hits.map(h => { const s = h._source, pg = geometryFor(s); return {
           rijksmonumentnummer: eerste(s, C('rijksmonumentnummer')), naam: eerste(s, C('naam')) ?? '', adres: eerste(s, C('volledigAdres')) ?? '', gebied: g.naam,
           hoofdfunctie: eerste(s, C('hoofdfunctie')) ?? '', uri: s['@id'] ?? h._id, breedte: pg ? r5(pg.point.lat) : '', lengte: pg ? r5(pg.point.lon) : '', geom: pg }; });
         const deel = `${g.naam}${functie ? ` ${functie.label}` : ''}`;
-        if (rijen.length) info.append(downloadbalk(`Download de ${nl(rijen.length)} monumenten op de kaart:`, [
+        const nietAlles = d.hits.total.value > rijen.length ? ` (de eerste ${nl(rijen.length)} van de ${nl(d.hits.total.value)})` : '';
+        if (rijen.length) info.append(downloadbalk(`Download ${rijen.length === 1 ? 'het monument' : `de ${nl(rijen.length)} monumenten`} op de kaart${nietAlles}:`, [
           ['CSV', () => { bewaarCsv(`monumenten in ${deel}`, rijen.map(zonderGeom)); return `${nl(rijen.length)} monumenten`; }],
           ['GeoJSON', () => `${nl(bewaarGeoJson(`monumenten in ${deel}`, rijen.map(({ breedte, lengte, ...t }) => t)))} monumenten met een ligging`],
         ]));

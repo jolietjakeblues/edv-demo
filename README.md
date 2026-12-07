@@ -31,7 +31,9 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
   - de gemeente door de tijd, de kaartlagen van de RCE en oude kaarten (Allmaps);
   - een schuif voor het landschap van 9000 v.Chr. tot nu.
 - **Gebieden**: welke monumenten liggen in een beschermd stads- of dorpsgezicht of in werelderfgoed, uitgesplitst naar
-  functie (kerk, molen, woonhuis), met per bron wat er in dat gebied ligt.
+  functie (kerk, molen, woonhuis), met per bron wat er in dat gebied ligt. Werelderfgoed kies je met twaalf knoppen
+  (kernzone of bufferzone); een gezicht door een plaats, gemeente of provincie te typen. Heeft een plaats meer
+  gezichten, dan staan ze samen op de kaart en kies je er daarna één.
 - **Rapporten lezen**: een archeologisch rapport opent bij DANS op de pagina waar het zoekwoord het vaakst staat.
 - **Van CEO naar één document**: per rijksmonument de knopen in de kennisregistratie (`rce/cho`) naast het ene document
   in de zoekprojectie, met per veld het pad in CEO. Dat laat zien waarom de zoekdienst niet rechtstreeks op `rce/cho`
@@ -130,7 +132,7 @@ van de pagina, op `/ogc` en in het antwoord van `/api/plek` (`over.versie`). Wat
 versie voor de stuurgroep van 17 december 2026.
 
 Een nieuwe versie maken: het nummer en de datum in `site/versie.js` aanpassen, `CHANGELOG.md` aanvullen, committen,
-een tag zetten (`git tag -a v0.6.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
+een tag zetten (`git tag -a v0.7.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
 
 ## Licentie
 

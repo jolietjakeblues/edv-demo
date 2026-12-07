@@ -52,7 +52,15 @@
         <button type="submit">Zoek</button>
       </form>
       <p class="voorbeelden">Probeer: <a href="#zoek=tempels%20Elst">tempels Elst</a> · <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a> · <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> · <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> · <a href="#voorbeelden">meer voorbeelden</a></p>
-      <p class="kiesgebied"><label>Monumenten in een gezicht of werelderfgoed: <select id="kies-gebied"><option value="">Kies een gebied…</option></select></label></p>
+      <div class="kiesgebied">
+        <p><strong>Wat ligt er in een werelderfgoed:</strong> <span id="kies-we" class="we-knoppen"><button type="button" id="toon-we" class="chipknop">toon de twaalf</button></span></p>
+        <form id="gezichtform" class="kiesgezicht" role="search">
+          <label for="kies-gezicht"><strong>Of in een beschermd stads- of dorpsgezicht:</strong></label>
+          <input id="kies-gezicht" type="search" autocomplete="off" size="38" placeholder="typ een plaats, gemeente of provincie" aria-controls="gezicht-keuze" aria-expanded="false">
+          <button type="submit">Toon</button>
+          <div id="gezicht-keuze" class="gezicht-keuze" hidden></div>
+        </form>
+      </div>
     </section>
     <div id="zoekkaart" class="kaart"></div>
     <section id="kolommen" class="kolommen"></section>
@@ -173,7 +181,7 @@
       <h2>Handig om te weten</h2>
       <ul>
         <li><strong>Soepel zoeken:</strong> elk woord telt ook in oude of nieuwe spelling ("Groote" en "Grote"), en "Huis" of "Kasteel" voor een naam hoeft niet. Vindt een bron niets met alle woorden, dan probeert hij het zonder het meest algemene woord of met een iets andere spelling. In de kolom staat wat hij deed. Wie precies wil zoeken gebruikt <code>AND</code>, <code>OR</code>, <code>"aanhalingstekens"</code> of <code>*</code>.</li>
-        <li><strong>Welke monumenten liggen in een gezicht of werelderfgoed?</strong> Kies een gebied uit de lijst onder het zoekveld, of typ <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> of <a href="#zoek=werelderfgoed%20Beemster">werelderfgoed Beemster</a>. De pagina haalt het vlak van het gebied op en vraagt elke bron wat erin ligt. Met de knoppen per functie (woonhuis, kerk, molen) kies je één soort monument; typen kan ook: <a href="#zoek=kerken%20in%20stadsgezicht%20Dordrecht">kerken in stadsgezicht Dordrecht</a>. Op het overzicht van een monument staat in welk gezicht of werelderfgoed het ligt.</li>
+        <li><strong>Welke monumenten liggen in een gezicht of werelderfgoed?</strong> Onder het zoekveld staan de twaalf werelderfgoederen als knop, en een typveld voor de beschermde gezichten: typ een plaats, gemeente of provincie. Typen in het zoekveld kan ook: <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> of <a href="#zoek=werelderfgoed%20Beemster">werelderfgoed Beemster</a>. Heeft een plaats meer gezichten (Dordrecht twee, Den Haag vijftien), dan staan ze samen op de kaart, elk met zijn aantal, en kies je er daarna één. Bij een werelderfgoed schakel je tussen kernzone en bufferzone. De pagina haalt het vlak van het gebied op en vraagt elke bron wat erin ligt. Met de knoppen per functie (woonhuis, kerk, molen) kies je één soort monument; typen kan ook: <a href="#zoek=kerken%20in%20stadsgezicht%20Dordrecht">kerken in stadsgezicht Dordrecht</a>. Op het overzicht van een monument staat in welk gezicht of werelderfgoed het ligt.</li>
         <li><strong>Zoeken op nummer:</strong> een getal is een rijksmonumentnummer, bijvoorbeeld <a href="#zoek=13417">13417</a>. Kent een bron het nummer niet, dan zoekt hij wat binnen 250 m van het monument ligt, en anders op de naam.</li>
         <li><strong>Zoeken op adres:</strong> typ een straat met een huisnummer, bijvoorbeeld <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> of <a href="#zoek=Markt%2087%20Delft">Markt 87 Delft</a>. Boven de kaart staat dan welk rijksmonument op dat adres staat. Staat er geen, dan krijg je het overzicht van de plek. Het adres komt van de Locatieserver van PDOK; het monument is gevonden via het BAG-verblijfsobject. Op een overzicht kan het ook, in het veld "of een adres".</li>
         <li><strong>Vaste verwijzingen:</strong> bij een rijksmonument staan naast de link naar de LDV ook de handle, het monumentenregister en de kennisbank van de RCE; bij een complex, gezicht of werelderfgoed wat daarvan bestaat. Op het overzicht staat achter de handle of hij al bestaat.</li>

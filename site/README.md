@@ -454,14 +454,15 @@ kennisregistratie (Elastic-service Erfgoed-ceo). Zelfde aanpak als de doorzoeker
 
 - **Herkennen.** `stadsgezicht Dordrecht`, `monumenten in werelderfgoed Beemster`, `bufferzone Waterlinies`, of de
   code `gezicht:1496`, `werelderfgoed:899`, `bufferzone:759`. Een los woord "gezicht" telt alleen vooraan of na "in"
-  of "beschermd" ("Gezicht op Delft" is een schilderij). Onder het zoekveld staat een keuzelijst met alle gebieden.
-  Past de naam bij meer gebieden, dan kiest de pagina de best passende en toont de andere als keuze.
-- **Wat ligt erin.** De pagina haalt het vlak op en telt de rijksmonumenten erin (`geo_shape within`, op de eigen en de
-  geleende geometrie). Daarna per bron:
+  of "beschermd" ("Gezicht op Delft" is een schilderij). Hoe je een gebied kiest, staat hieronder bij "Kiezen".
+- **Wat ligt erin.** De pagina haalt het vlak op en telt de rijksmonumenten erin (`geo_shape`, op de eigen en de
+  geleende geometrie; `within` bij een gezicht en een bufferzone, `intersects` bij de kernzone van een werelderfgoed,
+  zie "Kiezen"). Daarna per bron:
   - bron met een ligging (kennisregistratie, AKB, BoneInfo, RADAR): wat in het vlak ligt;
   - bron met rijksmonumentnummers (bibliotheek, Monumenten in Nederland, muurschilderingen): wat hoort bij de
     rijksmonumenten in het vlak (een `terms`-vraag, of `VALUES` in SPARQL, met alle nummers);
-  - anders (Rijkscollectie): op de naam van het gebied.
+  - anders (Rijkscollectie): op de naam van het gebied. Dat geldt ook voor een bron met rijksmonumentnummers als er
+    geen rijksmonument in het gebied ligt.
 - **Functies.** Boven de kolommen staat per hoofdfunctie hoeveel monumenten er in het gebied liggen (een
   `terms`-aggregatie op `hoofdfunctie.keyword`, 0,1 s). Een klik filtert alle bronnen op die functie
   (`gezicht:1496 functie:Kerk`). Getypt kan ook: in `kerken in stadsgezicht Dordrecht` past "kerken" niet in een
@@ -478,6 +479,55 @@ Gemeten op 3 december, met de juridische status rijksmonument: gezicht Dordrecht
 rapporten, 123 boeken en artikelen, 12 muurschilderingen; werelderfgoed De Beemster 88; Koloniën van Weldadigheid 154;
 de grachtengordel van Amsterdam 3.341. De volledige lijst staat in de doorzoeker; de link staat in het vak boven de
 kolommen.
+
+### Kiezen: werelderfgoed en gezichten apart (7 december)
+
+Tot 7 december stond onder het zoekveld één keuzelijst met 490 regels. Dat werkte niet: de lijst was te lang, en
+Dordrecht heeft twee gezichten ("Dordrecht" en "19e-eeuwse Schil Dordrecht") waarvan de tweede onder de "1" stond en
+na een keuze uit de lijst niet meer genoemd werd. Werelderfgoed en gezichten zijn ook verschillende dingen.
+
+- **Werelderfgoed: twaalf knoppen.** Eén per werelderfgoed, niet per zone. Kernzone en bufferzone zijn een schakelaar
+  op de pagina van het gebied (`werelderfgoed:759` en `bufferzone:759`). De bufferzone is de ring om de kern.
+- **Gezichten: eerst de plaats, dan het gebied.** Een typveld zoekt op naam, plaats, gemeente en provincie
+  (`zoekGezichten`), met de treffers per gemeente. De volgorde: een heel woord uit de naam of de plaats waar het
+  gezicht ligt; dan de gemeente; dan de provincie; dan een stuk van de naam. "Den Haag", "Den Bosch" en "Friesland"
+  worden vertaald naar de naam in de registratie.
+- **Meer gezichten samen.** Horen de treffers bij één plaats of gemeente (en zijn het er niet meer dan 25), dan gaan
+  ze samen op de kaart als één samengesteld gebied: `gezicht:1496+1309`. Boven de kolommen staat het aantal per
+  gezicht (één korte vraag per gezicht); een klik beperkt tot dat ene gezicht. Zo geeft `stadsgezicht Dordrecht` beide
+  gezichten, `stadsgezicht Sneek` Sneek en Stationsgebied Sneek (niet alle twintig van de gemeente) en
+  `gezichten gemeente Súdwest-Fryslân` alle twintig. Past de vraag op meer plaatsen ("Bergen": Noord-Holland en Bergen
+  op Zoom) of op een provincie, dan laat de pagina kiezen, per gemeente gegroepeerd.
+- **De buren.** Op de pagina van één gezicht staat altijd "Ook in <plaats>" met de andere gezichten van die plaats (hun
+  vlak als stippellijn op de kaart), en hoeveel gezichten de gemeente heeft. "Raakt of overlapt" komt uit één vraag met
+  het vlak (`raaktAan`, `geo_shape intersects` op gezichten en werelderfgoed): Naarden ligt in de Hollandse Waterlinies,
+  en bij een werelderfgoed staan de gezichten die erin of ertegenaan liggen.
+- **Waar een gezicht ligt: `gebieden.json`.** Een gezicht heeft in de kennisregistratie een naam, een nummer, een type
+  en een vlak, maar geen gemeente, plaats of provincie (nagekeken in `rce/cho` en in de zoekprojectie). Het script
+  `scripts/maak_gebieden.py` leidt ze af uit de rijksmonumenten in het vlak (460 gezichten); voor de twaalf gezichten
+  zonder rijksmonument uit de andere objecten die het vlak raken (elf) of in de omgeving (één). Het veld `via` zegt
+  welke weg het was. Aantallen staan niet in het bestand: die vraagt de pagina live. Opnieuw maken (ongeveer twee
+  minuten, 470 aanroepen): `python scripts/maak_gebieden.py` vanuit de map `site`. Ontbreekt het bestand, dan werkt
+  alles op naam. Beter is dat de RCE gemeente en provincie aan het gezicht toevoegt, zoals bij een rijksmonument; dan
+  kan het bestand weg.
+- **Kernzone: `intersects`.** Een werelderfgoed is soms het monument zelf. Het vlak van het Woudagemaal en van het
+  Eisinga Planetarium valt samen met het gebouw, en "helemaal binnen het vlak" gaf daar 0 rijksmonumenten. De kernzone
+  telt daarom wat het vlak raakt; een monument op de grens telt bij de kern en niet bij de bufferzone. Liggen er hooguit
+  drie rijksmonumenten in de kern, dan staat er een directe link naar het overzicht ("Dit werelderfgoed is een
+  rijksmonument").
+- **Grote vlakken.** De Hollandse Waterlinies zijn als tekst 0,8 MB (kernzone) en 2,6 MB (bufferzone). De
+  monumentenvraag stuurt het vlak twee keer mee (eigen en geleende geometrie) en de dienst weigerde de bufferzone
+  ("request entity too large"). Een vlak boven 300.000 tekens wordt daarom uitgedund voordat het een vraag in gaat
+  (`versimpel`: Douglas-Peucker met ongeveer twee meter, zes decimalen); de bufferzone wordt zo 0,26 MB. Getekend wordt
+  het echte vlak. Ligt een gebied in meer gemeenten, dan staat de verdeling erbij (de kernzone: 32 gemeenten).
+- **Geen rijksmonument.** Twaalf gezichten hebben er geen (Philipsdorp in Eindhoven, drie wijken in Heerlen). De
+  pagina zegt dan dat een gezicht het geheel beschermt, en de bronnen zonder ligging zoeken op de naam.
+
+Gemeten op 7 december: Dordrecht samen 821 rijksmonumenten (Dordrecht 792, de Schil 29); Den Haag 15 gezichten, 987;
+Súdwest-Fryslân 20 gezichten, 459; Hollandse Waterlinies kernzone 2.134 in 32 gemeenten en bufferzone 1.629 in 38
+(eerst een fout); grachtengordel van Amsterdam kernzone 3.342; Woudagemaal en Eisinga Planetarium elk 1 (eerst 0);
+De Beemster 88 en de Koloniën van Weldadigheid 154, als eerst. De kaart toont tot 1.500 monumenten en zegt het als
+er meer zijn.
 
 ### Wat telt als rijksmonument
 
@@ -758,7 +808,8 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | `dossier.js` | het dossier op de pagina: tekent het overzicht dat `plek.js` samenstelt |
 | `plek.js` | het overzicht van één plek of object: de kennisregistratie, de sleutels en de andere bronnen; zonder DOM, gebruikt door `dossier.js` en `plek-api.js` |
 | `plek-api.js` | de API `/api/plek`: het overzicht als JSON; zonder DOM, gebruikt door `server.mjs` en de Worker |
-| `gebied.js` | gezichten en werelderfgoed: herkennen, het vlak, de monumenten en functies erin, per bron wat erin ligt |
+| `gebied.js` | gezichten en werelderfgoed: herkennen en kiezen (ook meer gezichten samen), het vlak, de monumenten en functies erin, de buren, per bron wat erin ligt |
+| `gebieden.json`, `scripts/maak_gebieden.py` | per gezicht de gemeente, plaats en provincie (die het gezicht zelf niet heeft), en het script dat het bestand maakt uit de LDV |
 | `muur.js` | de muurschilderingen via SPARQL (`rce/Muurschilderingen`) |
 | `projectie.js` | van CEO naar één document: de paden in `rce/cho` naast het document in de zoekprojectie |
 | `vragen.js` | vragen aan de kennisgraaf (`#sparql`): vijf klare SPARQL-vragen op `rce/cho` over architecten, met tabel, kaart en downloads |

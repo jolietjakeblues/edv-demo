@@ -11,6 +11,43 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
+## [0.6.0] - 2026-12-07
+
+Werelderfgoed en gezichten apart kiezen, en de gezichten van één plaats samen.
+
+### Nieuw
+
+- **Gezichten kiezen op plaats**: onder het zoekveld staat een typveld dat zoekt op naam, plaats, gemeente en
+  provincie, met de treffers per gemeente. "Den Haag" en "Friesland" werken ook.
+- **Meer gezichten samen**: heeft een plaats of gemeente meer gezichten, dan staan ze samen op de kaart, met het
+  aantal rijksmonumenten per gezicht; een klik beperkt tot één gezicht (`#zoek=gezicht:1496+1309`).
+  `stadsgezicht Dordrecht` geeft nu beide gezichten: 821 rijksmonumenten, 792 en 29.
+- **De buren**: op de pagina van een gezicht staat "Ook in <plaats>" (met de vlakken als stippellijn), hoeveel
+  gezichten de gemeente heeft, en welke gezichten en werelderfgoederen het vlak raken of overlappen.
+- **Werelderfgoed als twaalf knoppen**, één per werelderfgoed. Kernzone en bufferzone zijn een schakelaar op de
+  pagina van het gebied.
+- Bij een gebied in meer gemeenten staat de verdeling per gemeente; bij een werelderfgoed van hooguit drie
+  rijksmonumenten een directe link naar het overzicht.
+- `site/gebieden.json` en `site/scripts/maak_gebieden.py`: per gezicht de gemeente, plaats en provincie. Het gezicht
+  heeft die in de kennisregistratie niet; het script leidt ze af uit wat er in het vlak ligt.
+
+### Veranderd
+
+- De keuzelijst met 490 gebieden onder het zoekveld is weg.
+- De kernzone van een werelderfgoed telt wat het vlak raakt (`intersects`) in plaats van wat er helemaal binnen ligt.
+  De aantallen in een kernzone kunnen daardoor iets hoger zijn (grachtengordel 3.342 in plaats van 3.341, Hollandse
+  Waterlinies 2.134 in plaats van 2.043).
+- Een gezicht zonder rijksmonument zegt waarom, en de bronnen zonder ligging zoeken dan op de naam van het gezicht.
+- De knop "alle" bij de functies toont het echte totaal (de telling per functie stopte bij veertig functies).
+
+### Hersteld
+
+- Dordrecht toonde maar één van zijn twee gezichten als je uit de lijst koos.
+- De bufferzone van de Hollandse Waterlinies gaf een fout (het vlak was te groot voor de dienst); een groot vlak wordt
+  nu uitgedund voordat het een vraag in gaat.
+- Het Woudagemaal en het Eisinga Planetarium toonden 0 rijksmonumenten.
+- `bufferzone Waterlinies` werd niet als gebiedsvraag herkend.
+
 ## [0.5.0] - 2026-12-07
 
 Vragen aan de kennisgraaf: het scherm SPARQL.
@@ -125,7 +162,8 @@ De eerste versie in deze repository.
 - De zoekprojecties voor de AKB, de bibliotheek en de beeldbank (`elastic/`) en de inventaris van de geodiensten
   (`geodiensten/`).
 
-[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.5.0...HEAD
+[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.2.0...v0.3.0
