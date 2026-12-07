@@ -11,7 +11,9 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
-Niets.
+### Veranderd
+
+- De README noemt de rechthebbende van de code: de Rijksdienst voor het Cultureel Erfgoed (RCE).
 
 ## [0.4.0] - 2026-12-07
 

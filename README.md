@@ -129,6 +129,8 @@ een tag zetten (`git tag -a v0.5.0 -m "..."`) en de tag mee pushen (`git push --
 
 ## Licentie
 
+© 2026 Rijksdienst voor het Cultureel Erfgoed (RCE).
+
 De code in deze repository valt onder de [EUPL-1.2](LICENSE). De data is niet van deze repository: die komt op het
 moment van de vraag uit de bronnen hierboven en valt onder de voorwaarden van die bronnen.
 
