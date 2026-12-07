@@ -14,6 +14,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), vaste verwijzingen (handle met controle bij de handle-dienst, monumentenregister, kennisbank), het complex waar het monument bij hoort (Erfgoed-ceo), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), van CEO naar één document (SPARQL `rce/cho` naast Erfgoed-ceo en Erfgoed-sdo-nl5), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735`, of met een adres als kop: `#plek=<breedte>,<lengte>,<adres>` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | API | `#api` | de data zonder de pagina: het eigen OGC-adres (`/ogc`, zie "Downloads en OGC-API"), de lagen met hun aantallen, voorbeelden, de API `/api/plek` met een proef (zie "Wat speelt er op deze plek"), en waar de downloadknoppen staan |
+| SPARQL | `#sparql`, `#sparql=oeuvre:Dudok` | vijf klare vragen aan de kennisgraaf die de zoekdienst niet kan beantwoorden (zie "Vragen aan de kennisgraaf"): SPARQL op `rce/cho`, en bij de vijfde vraag ook één telling in Erfgoed-ceo |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
 | Schaal | `#schaal` | live tellingen: totalen van de Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
 | Datacontrole | `#controle`, `#status`, `#kwaliteit`, `#aanwas` | diensten en pipelines, datasets en bekende fouten, en de dagelijkse aanwas van `rce/cho` (zie "Datacontrole") |
@@ -38,6 +39,53 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 - **Een getal is een nummer.** Bestaat de zoekvraag alleen uit cijfers, dan zoekt elke bron precies in zijn nummervelden (`nummers` in `bronnen.js`: rijksmonumentnummer; bij de AKB ook zaaknummer, AKB-nummer, onderzoeksmelding- en Archisnummer; bij de bibliotheek ook het catalogusnummer; bij BoneInfo en RADAR het waarnemingsnummer), niet in adressen of teksten. "1234" gaf eerst 59 objecten met huisnummer of perceel 1234; nu alleen rijksmonument 1234 (Amsterdam). Boven de kolommen staat dat het als nummer is gelezen, met een knop naar het overzicht van dat rijksmonument en een link om toch als tekst te zoeken (`"1234"`).
 - **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. Tot dan linkt de pagina naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`).
 - Kwaliteitscontrole (lijst `front-end-kwaliteitscontrole-nl.md`), hersteld: favicon en meta description toegevoegd, een `h1` op elk scherm, zichtbare focus, onbekend pad geeft 404 (was 500), geen `console.log`. Niet van toepassing voor een interne demo achter een inlog: sitemap, canonical, social preview (de pagina staat op `noindex`). Nog niet gedaan: testen op telefoon en tablet, en volledig met het toetsenbord.
+
+## Vragen aan de kennisgraaf (`vragen.js`, `#sparql`, 7 december)
+
+Aanleiding: de pitch noemt SPARQL als datadienst, en de demo gebruikte SPARQL alleen achter de schermen. Dit scherm
+laat zien wat SPARQL kan en de zoekdienst niet: een verband volgen en erover tellen. Het voorbeeld is de architect.
+
+- **Waarom de zoekdienst dit niet kan**: het document in `Erfgoed-ceo` heeft geen architect, geen datering en geen
+  stijl. Een architect is daar alleen een woord in de omschrijving. In `rce/cho` is hij een gegeven, drie stappen van
+  het monument: monument → `ceo:heeftGebeurtenis` → `ceo:heeftActorEnRol` → `ceo:heeftActor`, met de rol
+  "architect / bouwkundige / constructeur" (`ceo:heeftRol`).
+- **Vijf klare vragen**, elk een knop; een klik stelt de vraag. Bij de demo hoeft niemand een query te typen.
+
+| Nr. | Vraag | Adres | Uitkomst op 7 december |
+|---|---|---|---|
+| 1 | Bij hoeveel rijksmonumenten staat de architect als gegeven? | `#sparql` of `#sparql=dekking` | 63.133 rijksmonumenten, 5.591 met een architect (8,9%), 6.443 koppelingen; 1,5 s |
+| 2 | Welke architect heeft de meeste rijksmonumenten op zijn naam? | `#sparql=meeste` | J.F. Metzelaar 81, Kropholler 70, Dudok 62, Bureau Stellingbouw 59; 2,0 s |
+| 3 | Welke rijksmonumenten zijn van Dudok? | `#sparql=oeuvre:Dudok` | 64 monumenten (36 in Eindhoven: het Witte Dorp), met de kaart; 0,4 s |
+| 4 | Onder welke schrijfwijzen staat Cuypers geregistreerd? | `#sparql=schrijfwijzen:Cuypers` | 14 schrijfwijzen; 0,2 s |
+| 5 | Cuypers als gegeven of als woord: wat vindt de zoekdienst? | `#sparql=woord:Cuypers` | 81 rijksmonumenten als gegeven, 366 met het woord in de zoekdienst |
+
+- **De naam** is bij vraag 3, 4 en 5 aan te passen (invulveld, of een van de namen eronder); elk woord moet in de naam
+  van de actor staan. Een naam in de lijst van vraag 2 of 4 is een link naar de monumenten van die naam.
+- **De query** staat onder de uitklap "Bekijk de SPARQL-vraag". Hij is aan te passen en uit te voeren; een aangepaste
+  query geeft de tabel (en de kaart, als er een kolom `wkt` is) zonder de uitleg. Alleen SELECT en ASK. Time-out: 30 s.
+- **De uitkomst**: een zin of tegels, de kaart (kolom `wkt`), de tabel (tot 500 rijen) en downloads (CSV, en GeoJSON
+  bij een ligging). Een rijksmonumentnummer is een link naar het overzicht. Elke vraag staat in het paneel
+  API-verkeer, met de curl-opdracht.
+- **Alleen formeel standpunt**, en alleen objecten met de juridische status "rijksmonument" (zelfde regel als
+  `SPARQL_IS_RM`).
+- **Twee graphs**: het monument, de gebeurtenis en de koppeling staan in `instanties-rce`; welke actor het is en in
+  welke rol (als begrip) staat in de graph `actorenrol`. In `instanties-rce` staan actor en rol alleen als tekst.
+  Een vraag die de rol als begrip binnen `instanties-rce` zoekt, geeft niets.
+- **Geen eigen SPARQL-adres**: de vragen gaan naar de SPARQL-ingang van de LDV
+  (`api.linkeddata.cultureelerfgoed.nl/datasets/rce/cho/sparql`). De demo slaat niets op, dus een eigen `/sparql` zou
+  alleen een doorgeefluik zijn.
+
+Wat het scherm ook laat zien (datakwaliteit):
+
+- De architect is bij ongeveer één op de elf rijksmonumenten vastgelegd. Het antwoord is dus "wat is vastgelegd",
+  niet "alles wat een architect bouwde". Dat staat op het scherm.
+- De namen zijn niet genormaliseerd: elke schrijfwijze is een eigen begrip ("Cuypers, P.J.H.", "Cuypers, dr. P.J.H.",
+  "Cuypers, P.J.H"). Een achternaam kan ook van meer personen zijn.
+- Het woord in de zoekdienst telt iets anders dan het gegeven: het kan ook een straatnaam of een vergelijking zijn.
+
+Getest op 7 december (lokaal): de vijf vragen, een naam uit de lijst (Metzelaar, J.F.: 81, waarvan 58 in Veenhuizen),
+een getypte naam (Berlage: 23), een naam die niet bestaat, een aangepaste SELECT, een ASK en een foute query (melding,
+geen fout in de pagina). Niet getest: in de Worker, en het bouwjaar erbij (de datering loopt via een periodebegrip).
 
 ## Vaste verwijzingen: handle, monumentenregister, kennisbank (`verwijzingen.js`, 7 december)
 
@@ -713,6 +761,7 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | `gebied.js` | gezichten en werelderfgoed: herkennen, het vlak, de monumenten en functies erin, per bron wat erin ligt |
 | `muur.js` | de muurschilderingen via SPARQL (`rce/Muurschilderingen`) |
 | `projectie.js` | van CEO naar één document: de paden in `rce/cho` naast het document in de zoekprojectie |
+| `vragen.js` | vragen aan de kennisgraaf (`#sparql`): vijf klare SPARQL-vragen op `rce/cho` over architecten, met tabel, kaart en downloads |
 | `download.js` | downloads: CSV en GeoJSON van wat op het scherm staat, en een aanroep uit het paneel API-verkeer als CSV |
 | `ogc.js` | OGC API Features op de zoekprojectie (`/ogc`); zonder DOM, gebruikt door `server.mjs` en de Worker |
 | `verwijzingen.js` | de vaste verwijzingen naar buiten de LDV (handle, monumentenregister, kennisbank) per soort object; zonder imports, gebruikt door `bronnen.js` en `ogc.js` |

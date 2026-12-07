@@ -36,6 +36,9 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 - **Van CEO naar één document**: per rijksmonument de knopen in de kennisregistratie (`rce/cho`) naast het ene document
   in de zoekprojectie, met per veld het pad in CEO. Dat laat zien waarom de zoekdienst niet rechtstreeks op `rce/cho`
   staat.
+- **Vragen aan de kennisgraaf** (scherm SPARQL): vijf klare vragen die de zoekdienst niet kan beantwoorden, live uit
+  `rce/cho`. Welke architect heeft de meeste rijksmonumenten op zijn naam, welke zijn van Dudok, en onder hoeveel
+  schrijfwijzen staat Cuypers geregistreerd? Eén klik per vraag; de query staat erbij.
 - **Datacontrole**: drie pagina's die live meten.
   - Werken de diensten en de pipelines?
   - Klopt de data? Dit zijn de datasets, de catalogus naast het NDE Datasetregister en de bekende fouten in de bronnen.
@@ -54,6 +57,8 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
   `?adres=Grote Molenstraat 2 Elst`, `?lat=51.92&lon=5.85`), openbaar
   en zonder inlog. Dezelfde logica als het overzicht op de pagina; in het antwoord staan ook de stappen en elke
   aanroep van een bron. De interne Rijkscollectie doet niet mee.
+- **SPARQL**: de linked data zelf bevragen kan op de SPARQL-ingang van de LDV; de demo heeft daar geen eigen adres
+  voor. Het scherm **SPARQL** (`#sparql`) stelt er vijf klare vragen aan.
 - In de demo: het scherm **API** (`#api`). Uitleg en metingen: [site/README.md](site/README.md).
 - Online gezet en getest op 5 december: beide adressen antwoorden zonder inlog, en QGIS opent de laag rijksmonumenten.
 
@@ -125,7 +130,7 @@ van de pagina, op `/ogc` en in het antwoord van `/api/plek` (`over.versie`). Wat
 versie voor de stuurgroep van 17 december 2026.
 
 Een nieuwe versie maken: het nummer en de datum in `site/versie.js` aanpassen, `CHANGELOG.md` aanvullen, committen,
-een tag zetten (`git tag -a v0.5.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
+een tag zetten (`git tag -a v0.6.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
 
 ## Licentie
 

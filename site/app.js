@@ -18,6 +18,7 @@ import { vanCeoNaarDocument, padTekst, DIEPTE } from './projectie.js';
 import { bewaarCsv, bewaarGeoJson, downloadbalk, downloadsVoor, wfsAls, laagAls } from './download.js';
 import { lijktAdres, zoekAdres, monumentenOpAdres } from './adres.js';
 import { VERSIE, VERSIE_DATUM } from './versie.js';
+import { toonSparql } from './vragen.js';
 
 // Het eigen OGC-adres van de demo (ogc.js, via de server of de Worker): de kennisregistratie als kaartlaag.
 const OGC_EIGEN = `${location.origin}/ogc`;
@@ -1324,6 +1325,8 @@ function route() {
   if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
   if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
   if (scherm === 'api') return toonApi();
+  // Vragen aan de kennisgraaf: vijf klare SPARQL-vragen die de zoekdienst niet kan beantwoorden (vragen.js).
+  if (scherm === 'sparql') return toonSparql($('scherm'), waarde);
   // Datacontrole (menu): de ingang, diensten, datakwaliteit en data-aanwas (status.js, aanwas.js).
   if (scherm === 'controle') return toonControle($('scherm'));
   if (scherm === 'status') return toonStatus($('scherm'));

@@ -19,6 +19,7 @@
       <a href="#zoek=tempels%20Elst" data-scherm="zoek">Zoeken</a>
       <a href="#voorbeelden" data-scherm="voorbeelden">Voorbeelden</a>
       <a href="#api" data-scherm="api" title="De data zonder deze pagina: downloads, een OGC-API voor QGIS en ArcGIS, en één API per plek">API</a>
+      <a href="#sparql" data-scherm="sparql" title="Vragen aan de kennisgraaf: wat de zoekdienst niet kan beantwoorden, live met SPARQL">SPARQL</a>
       <a href="#hulp" data-scherm="hulp">Hulp</a>
       <a href="#controle" data-scherm="controle" title="Achter de demo: diensten, datakwaliteit en data-aanwas">Datacontrole</a>
       <a href="#rm=14948" data-scherm="object" id="nav-object" class="rechts" title="Het overzicht van het laatst gekozen monument (eerst: de kerk van Elst)">Object</a>
@@ -143,6 +144,10 @@
       <div id="plek-uit" aria-live="polite"></div>
       <p class="bronregel">Een antwoord kost een stuk of twintig aanroepen van de Linked Data Voorziening en komt binnen ongeveer een seconde. De Rijkscollectie doet niet mee: die is intern. Met <code>zonder=beeld,gemeente</code> sla je de beeldbank en de gemeente door de tijd over; met <code>curl=ja</code> staat bij elke aanroep de curl-opdracht.</p>
 
+      <h2>De linked data zelf (SPARQL)</h2>
+      <p>Wie een eigen vraag wil stellen, gaat rechtstreeks naar de linked data. De kennisregistratie heeft een SPARQL-ingang in de Linked Data Voorziening: openbaar, alleen lezen. Op het scherm <a href="#sparql">SPARQL</a> staan vijf vragen klaar die de zoekdienst niet kan beantwoorden, zoals: welke rijksmonumenten zijn van Dudok?</p>
+      <p class="api-adres"><code>https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/cho/sparql</code></p>
+
       <h2>Downloads</h2>
       <ul>
         <li><strong>Zoekresultaat:</strong> boven de kolommen staan de knoppen <strong>CSV</strong> en <strong>GeoJSON</strong>. Probeer <a href="#zoek=tempels%20Elst">tempels Elst</a>.</li>
@@ -179,6 +184,7 @@
         <li><strong>Rapporten lezen:</strong> de knop <strong>open het rapport (DANS)</strong> opent de PDF op de pagina waar het zoekwoord het vaakst staat.</li>
         <li><strong>Hoe wordt een monument doorzoekbaar?</strong> Op het overzicht van een rijksmonument staat het blok <strong>Van CEO naar één document</strong>; de knop onder de omschrijving springt ernaartoe. Links wat de kennisregistratie over het monument weet, verspreid over knopen; rechts het ene document waarin de zoekdienst zoekt, met per veld waar het vandaan komt. Begin bij <a href="#rm=14948">de kerk van Elst</a>.</li>
         <li><strong>E-documenten, films en cd-roms:</strong> de bibliotheek kent alleen “boek” en “artikel”. Is een record een e-document, een film of een cd-rom, dan staat dat als label bij de treffer. Probeer <a href="#zoek=Keizerstraat%2035%20Utrecht">Keizerstraat 35 Utrecht</a> (twee e-documenten) of <a href="#rm=15211">de Westerkerk in Enkhuizen</a> (een film over de restauratie van de orgelkas). Het bestand zelf openen kan nog niet: de catalogus geeft er geen adres van.</li>
+        <li><strong>Vragen aan de kennisgraaf:</strong> de zoekdienst zoekt in één document per monument; wie de architect was, staat daar alleen als woord in de omschrijving. Op <a href="#sparql">het scherm SPARQL</a> staan vijf vragen klaar die rechtstreeks naar de linked data gaan, bijvoorbeeld <a href="#sparql=meeste">welke architect de meeste rijksmonumenten op zijn naam heeft</a> en <a href="#sparql=oeuvre:Dudok">welke rijksmonumenten van Dudok zijn</a>. Eén klik per vraag; de query staat erbij en is aan te passen.</li>
         <li><strong>Meenemen:</strong> een zoekresultaat, een gebied of een overzicht bewaar je als CSV of GeoJSON met de knoppen <strong>Download</strong>. De kennisregistratie open je als kaartlaag in QGIS of ArcGIS via de OGC-API. Het overzicht van een monument of plek is er ook als één antwoord voor een eigen programma (<code>/api/plek</code>). Alles staat bij elkaar op <a href="#api">het scherm API</a>.</li>
         <li><strong>Voorbeelden:</strong> <a href="#voorbeelden">vijftien plekken</a> om mee te beginnen.</li>
       </ul>

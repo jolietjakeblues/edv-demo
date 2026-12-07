@@ -11,6 +11,24 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
+## [0.5.0] - 2026-12-07
+
+Vragen aan de kennisgraaf: het scherm SPARQL.
+
+### Nieuw
+
+- **Vragen aan de kennisgraaf** (scherm SPARQL, `#sparql`, `site/vragen.js`): vijf klare vragen die de zoekdienst niet
+  kan beantwoorden, elk met één klik en live uit `rce/cho`. Het voorbeeld is de architect: die staat in de
+  kennisregistratie als gegeven bij een gebeurtenis, en in de zoekdienst alleen als woord in een omschrijving.
+  - Bij hoeveel rijksmonumenten staat de architect als gegeven?
+  - Welke architect heeft de meeste rijksmonumenten op zijn naam?
+  - Welke rijksmonumenten zijn van Dudok? Met de kaart, en als CSV of GeoJSON.
+  - Onder welke schrijfwijzen staat Cuypers geregistreerd?
+  - Cuypers als gegeven of als woord: wat vindt de zoekdienst?
+- Bij de vragen over één architect is de naam aan te passen. De query staat erbij en is ook aan te passen, maar dat
+  hoeft niet.
+- Het scherm API en de hulp noemen de SPARQL-ingang van de kennisregistratie.
+
 ### Veranderd
 
 - De README noemt de rechthebbende van de code: de Rijksdienst voor het Cultureel Erfgoed (RCE).
@@ -107,7 +125,8 @@ De eerste versie in deze repository.
 - De zoekprojecties voor de AKB, de bibliotheek en de beeldbank (`elastic/`) en de inventaris van de geodiensten
   (`geodiensten/`).
 
-[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...HEAD
+[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.1.0...v0.2.0
