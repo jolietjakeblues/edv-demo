@@ -42,7 +42,7 @@ const CSP = [
   "worker-src 'self' blob: https://cdnjs.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://unpkg.com", // Leaflet zet stijlen via JavaScript
   "img-src 'self' data: blob: https://service.pdok.nl https://unpkg.com https://images.memorix.nl https://allmaps.xyz https://services.rce.geovoorziening.nl",
-  "connect-src 'self' https://api.linkeddata.cultureelerfgoed.nl https://api.github.com https://datasetregister.netwerkdigitaalerfgoed.nl https://services.rce.geovoorziening.nl https://api.pdok.nl https://allmaps.xyz https://cdnjs.cloudflare.com",
+  "connect-src 'self' https://api.linkeddata.cultureelerfgoed.nl https://api.github.com https://datasetregister.netwerkdigitaalerfgoed.nl https://services.rce.geovoorziening.nl https://api.pdok.nl https://allmaps.xyz https://cdnjs.cloudflare.com https://hdl.handle.net", // hdl.handle.net: bestaat de handle al? (controleerHandle in app.js)
   "frame-src 'self'", // de PDF-viewer van DANS-rapporten
   "font-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');

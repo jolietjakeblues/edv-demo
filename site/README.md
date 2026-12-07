@@ -1,6 +1,6 @@
 # EDV-demo: de demopagina
 
-Kale demopagina voor de stuurgroep van 17 december 2026: zo zou de voorkant van de Erfgoed Data Voorziening (EDV) kunnen werken, op de data in de Linked Data Voorziening (LDV). Nog niet in de demo: downloaden (CSV, GeoPackage) en een eigen API (REST of OGC) op de data van de demo. De demo is **intern**: voor de architecten en de projectmanager (besluit van de gebruiker, 1 december). Daarom mag de interne Rijkscollectie erin. Hij doorzoekt met één vraag alle Elastic-services van de LDV,
+Kale demopagina voor de stuurgroep van 17 december 2026: zo zou de voorkant van de Erfgoed Data Voorziening (EDV) kunnen werken, op de data in de Linked Data Voorziening (LDV). Sinds 5 december levert de demo de data ook zonder de pagina: downloads (CSV, GeoJSON), een OGC-API (`/ogc`) en één API per plek (`/api/plek`); GeoPackage niet. Sinds 7 december: vaste verwijzingen (handle, monumentenregister, kennisbank), zoeken op adres en het complex op het overzicht. De demo is **intern**: voor de architecten en de projectmanager (besluit van de gebruiker, 1 december). Daarom mag de interne Rijkscollectie erin. Hij doorzoekt met één vraag alle Elastic-services van de LDV,
 toont per rijksmonument wat de bronnen weten, en laat in het paneel **API-verkeer** elke aanroep zien: methode, URL, query
 of body, status, duur, aantal treffers, het ruwe antwoord en "kopieer als curl". De website slaat zelf niets op. Alle aangeroepen diensten staan CORS toe; alleen de interne Rijkscollectie en de PDF's van DANS lopen via proxyroutes van de eigen server (zie hieronder).
 
@@ -10,9 +10,9 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 
 | Scherm | Adres | Wat het aanroept |
 |---|---|---|
-| Zoeken | `#zoek=tempels Elst` | negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
-| Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), van CEO naar één document (SPARQL `rce/cho` naast Erfgoed-ceo en Erfgoed-sdo-nl5), en op verzoek alle 497 kaartlagen |
-| Plek | `#plek=51.98298,5.33735` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
+| Zoeken | `#zoek=tempels Elst`, `#zoek=Grote Molenstraat 2 Elst` | een adres: de Locatieserver van PDOK en het BAG-verblijfsobject in Erfgoed-ceo (zie "Zoeken op adres"); verder negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
+| Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), vaste verwijzingen (handle met controle bij de handle-dienst, monumentenregister, kennisbank), het complex waar het monument bij hoort (Erfgoed-ceo), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), van CEO naar één document (SPARQL `rce/cho` naast Erfgoed-ceo en Erfgoed-sdo-nl5), en op verzoek alle 497 kaartlagen |
+| Plek | `#plek=51.98298,5.33735`, of met een adres als kop: `#plek=<breedte>,<lengte>,<adres>` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | API | `#api` | de data zonder de pagina: het eigen OGC-adres (`/ogc`, zie "Downloads en OGC-API"), de lagen met hun aantallen, voorbeelden, de API `/api/plek` met een proef (zie "Wat speelt er op deze plek"), en waar de downloadknoppen staan |
 | Hulp | `#hulp` | uitleg van alle schermen, de zoeksyntax en het paneel API-verkeer |
 | Schaal | `#schaal` | live tellingen: totalen van de Elastic-services, rijksmonumenten en zaakkoppelingen in `rce/cho` |
@@ -74,14 +74,70 @@ complex toont de zoekkolom het objectnummer ("nr. 62473"), terwijl de links het 
   (`https://hdl.handle.net/api/handles/21.12144/<nummer>`, mag vanuit de browser) en zet het antwoord achter de handle:
   rood "bestaat nog niet bij hdl.handle.net" (de dienst geeft 404), of groen "bestaat: verwijst naar …" met het adres
   waar de handle heen gaat. De vraag staat in het paneel API-verkeer als soort "Handle"; een 404 staat daar als
-  "mislukt". Zodra de handles zijn aangemaakt, wordt de regel vanzelf groen. Getest op 7 december met Elst: rood. De
-  groene uitkomst is niet op de pagina getest; het antwoord van een bestaande handle is wel nagekeken.
+  "mislukt". Zodra de handles zijn aangemaakt, wordt de regel vanzelf groen. Voor de Worker staat `hdl.handle.net`
+  sinds versie 0.4.0 in `connect-src` van de Content-Security-Policy (`worker/worker.js`); daarvoor hield de browser
+  de vraag online tegen en stond er "nu niet te controleren". Getest op 7 december met Elst, lokaal en in de lokale
+  Worker: rood. De groene uitkomst is niet op de pagina getest; het antwoord van een bestaande handle is wel nagekeken.
   Alleen op het overzicht (één vraag), niet per zoektreffer.
 - Het register antwoordt 200 (monumenten 1234 en 14948, complexen 511109 en 332530). De kennisbank geeft aan een
   script een controlepagina; die adressen zijn niet nagelopen.
 - Getest op 7 december: `/ogc/collections/rijksmonumenten/items/14948` (drie adressen), gezicht 1558 (Bourtange) en een
   werelderfgoed in de OGC-API, `#zoek=Vinkenduin` (twee complexen), `#zoek=gezicht:1558` en `#zoek=werelderfgoed:899`.
 - Niet in de CSV- en GeoJSON-downloads van de pagina.
+
+## Zoeken op adres (`adres.js`, 7 december)
+
+Wie een straat met een huisnummer typt, krijgt het rijksmonument op dat adres, of anders het overzicht van de plek.
+Twee stappen, in één module zonder DOM (de pagina en `/api/plek` gebruiken dezelfde):
+
+| Stap | Aanroep | Wat |
+|---|---|---|
+| 1 | Locatieserver van PDOK (`api.pdok.nl/bzk/locatieserver/search/v3_1/free`, `fq=type:adres`) | het adres, het punt (WGS84) en het BAG-verblijfsobject (`adresseerbaarobject_id`) |
+| 2 | Elastic `Erfgoed-ceo`, `verblijfsobjectIdentificatie` = dat verblijfsobject, met de juridische status "rijksmonument" | de rijksmonumenten op het adres |
+
+- **Zoekscherm**: lijkt de vraag op een adres (`lijktAdres`: letters en dan een huisnummer, of een postcode met een
+  huisnummer), dan staat boven de kaart een vak "Dit is ook een adres", met per monument een knop naar het overzicht
+  en een link "alles rond dit adres". Staat er geen monument: "Bekijk wat er op deze plek speelt" (het plekscherm,
+  met het adres als kop: `#plek=<breedte>,<lengte>,<adres>`). De kolommen zoeken gewoon op de woorden.
+- **Overzicht**: in de keuzebalk het veld "of een adres". Eén adres met één monument gaat meteen naar dat overzicht,
+  één adres zonder monument naar de plek; bij meer adressen of meer monumenten naar het zoekscherm met de keuzes.
+- **API**: `/api/plek?adres=Grote Molenstraat 2 Elst`. Met een monument op het adres is dat het uitgangspunt, anders
+  het punt van het adres met een straal van 50 m. In `vraag` staat hoe het adres gelezen is (`gelezenAls`, `ligging`,
+  `verblijfsobject`, `rijksmonumentnummers`, `uitgangspunt`). Geen adres gevonden geeft 404, PDOK onbereikbaar 502.
+  Het scherm API kiest zelf `adres=` als de proefvraag op een adres lijkt.
+- **Een adres telt alleen** als de straat (of de postcode) en het huisnummer in de vraag staan: de Locatieserver geeft
+  anders altijd iets terug ("Plan Molenaarsgraaf 2010" lijkt op een adres en geeft geen vak). Staat de plaats in de
+  vraag, dan alleen die plaats; staat het huisnummer er precies zo ("10", niet "10a"), dan alleen dat adres. Zonder
+  plaats ("Dorpsstraat 1") komen er tot drie adressen als keuze.
+- **Dekking**: 58.162 van de 63.098 rijksmonumenten in de zoekdienst hebben een BAG-verblijfsobject. Een monument
+  zonder (een brug, een grenspaal) wordt zo niet gevonden; dan helpt "alles rond dit adres".
+- In het paneel API-verkeer: soort "PDOK". PDOK staat aanroepen vanuit de browser toe en staat al in de
+  Content-Security-Policy van de Worker.
+
+Getest op 7 december: "Grote Molenstraat 2 Elst" en "6661DJ 2" (twee monumenten: kerktoren 14947 en kerk 14948),
+"Lange Geldersekade 2 Dordrecht" (13417, Grote Kerk; vanuit de keuzebalk direct naar het overzicht), "Markt 87 Delft"
+(11901), "Keizerstraat 35 Utrecht" (36188), "Dorpsstraat 10 Elst" (geen monument, plekscherm met het adres als kop),
+`/api/plek?adres=…` voor Elst (18 objecten) en de Dorpsstraat (0,5 s, 17 aanroepen), en een adres dat niet bestaat (404).
+
+## Complex op het overzicht (`blokComplex` in `app.js`, 7 december)
+
+Hoort een rijksmonument bij een complex, dan staat dat op het overzicht. De zoekdienst kent per complex zijn
+monumenten (`heeftRijksmonument`) en het hoofdobject (`heeftHoofdobject`), en per monument het complex
+(`isOnderdeelVanComplex`).
+
+- **Onder de kop**: "Hoort bij complex: Vinkenduin (complexnummer 511109), als hoofdobject, 4 monumenten", met de
+  links naar de LDV, het monumentenregister en de kennisbank (zie "Vaste verwijzingen").
+- **Blok "Complex: …"** (het eerste blok): de monumenten van het complex, het hoofdobject bovenaan, met functie,
+  nummer en een knop naar het overzicht van elk. Meer dan tien: de rest achter een uitklap.
+- **Kaart**: de andere monumenten van het complex als paarse punten, boven wat er in de buurt ligt; de knop "Toon het
+  hele complex op de kaart" zoomt uit naar alle monumenten.
+- Twee vragen aan Erfgoed-ceo: één per overzicht ("Hoort dit monument bij een complex?"), en alleen bij een complex
+  een tweede voor de monumenten. Een monument zonder complex (Elst) krijgt geen regel en geen blok.
+- Niet in `/api/plek`, en een complex heeft geen eigen overzicht (geen ligging); het staat wel als treffer in de
+  zoekkolom Kennisregistratie.
+
+Getest op 7 december: `#rm=511110` (Vinkenduin, 4 monumenten, 3 paars op de kaart) en `#rm=521052` (Complex
+H. Dionijsius in Tilburg, 8 monumenten).
 
 ## Downloads en OGC-API (`download.js`, `ogc.js`, 5 december)
 
@@ -153,6 +209,7 @@ overzicht van een monument of plek (het dossier), maar verweven met de pagina. N
 | `GET /api/plek?rm=14948` | het overzicht van een rijksmonument |
 | `GET /api/plek?q=Huis de Groote Scheere` | de beste treffer op een naam in de kennisregistratie, en wat daarbij hoort |
 | `GET /api/plek?lat=51.9199&lon=5.8494` | alles binnen 50 m van een punt (WGS84); `straal=1..500` voor een andere afstand |
+| `GET /api/plek?adres=Grote Molenstraat 2 Elst` | het rijksmonument op een adres, of anders alles binnen 50 m van het adres (zie "Zoeken op adres") |
 | `&zonder=beeld,gemeente` | de beeldbank of de gemeente door de tijd overslaan |
 | `&curl=ja` | bij elke aanroep van een bron ook de curl-opdracht |
 | `GET /api/plek` | uitleg van de parameters en voorbeelden |
@@ -322,7 +379,7 @@ Nog open: de AKB geeft op "Nieuwe Kerk Delft" 217 rapporten, de meeste niet uit 
 | 3 | per bron: AKB (zaaknummer, naam, 500 m), bibliotheek (monumentnummer, naam), Monumenten in Nederland, BoneInfo en RADAR (500 m, naam), Rijkscollectie (naam), beeldbank (monumentnummer), gemeente door de tijd (ligging). Is de naam algemeen (meer dan 25 treffers, "Grote Kerk"), dan met de plaats erbij |
 | 4 | samenvoegen: zelfde catalogusnummer, of zelfde titel en jaar, is één regel ("staat ook in: Bibliotheek"); alles op volgorde van tijd |
 
-Getest: De Groote Scheere (geen rijksmonument: 13 objecten, 6 zaaknummers; het rapport uit 2015 is gevonden via naam, via zaaknummer 2381824100 én binnen 500 m, en staat ook in de bibliotheek; DANS-knop) en Grote Kerk Elst (39 objecten, 3 monumentnummers, 54 onderdelen uit 7 bronnen). De andere voorbeeldlinks op de dossierpagina zijn nog niet nagelopen. De beeldbank koppelt alleen op monumentnummer; op naam kan zodra de Elastic-service Afbeeldingen draait.
+Getest: De Groote Scheere (geen rijksmonument: 13 objecten, 6 zaaknummers; het rapport uit 2015 is gevonden via naam, via zaaknummer 2381824100 én binnen 500 m, en staat ook in de bibliotheek; DANS-knop) en Grote Kerk Elst (39 objecten, 3 monumentnummers, 54 onderdelen uit 7 bronnen). De andere voorbeeldlinks op de dossierpagina zijn nog niet nagelopen. De beeldbank koppelt op monumentnummer; in een los dossier zonder rijksmonument zoekt hij op naam en plaats (de Elastic-service Afbeeldingen draait sinds 2 december).
 
 ## Zoeken op nummer: nummer, in de buurt, naam (2 december)
 
@@ -472,7 +529,7 @@ op, de PDF via de proxy (`/api/dans/pdf/<id>`), en opent hem op de pagina met de
 - Alleen POST, body hoogstens 256 kB, `size` hoogstens 500; zonder token geeft de route 503.
 - De index bevat naast werken ook personen, plaatsen en mediaobjecten als losse documenten. De zoekkolom filtert op werken (alleen die hebben `sdDatePublished`; een filter op het type werkt niet, dat veld is als tekst geanalyseerd) en haalt makers en thumbnails per zoekvraag op met één `ids`-aanroep.
 - Gemeten op 1 december: 134.165 werken; "molen Wijk bij Duurstede" geeft 11 werken, waaronder de etsen van Willem Witsen (1907-1908); "Elst" geeft 8, waaronder "Boerderijen bij Elst" en portretten van Maria Anna Sya van der Elst (zoeken op naam).
-- **Online:** dezelfde route in een Cloudflare Worker, met het token als secret en een inlogpagina (zoals `elastic-rijkscollectie`), ook al is de demo intern. Nog niet gebouwd; deploy alleen met akkoord. De DANS-PDF's gaan via dezelfde Worker (DANS levert ze als download en zonder CORS).
+- **Online:** dezelfde route in een Cloudflare Worker, met het token als secret en een inlogpagina (zoals `elastic-rijkscollectie`), ook al is de demo intern. Gebouwd en sinds 5 december online (zie "Online zetten"). De DANS-PDF's gaan via dezelfde Worker (DANS levert ze als download en zonder CORS).
 
 ## DANS-rapporten op de vindplek (`dans.js`, `/api/dans/...`)
 
@@ -497,7 +554,7 @@ Online draait de demo als Cloudflare Worker op `edv-demo.<subdomein>.workers.dev
 - **Online gezet op 5 december**: `npx wrangler deploy` meldt `edv-demo`, 24 bestanden; `/` gaat naar de inlog, `/ogc` en `/api/plek` antwoorden zonder inlog. De waarschuwing over Preview URLs hoort erbij: die staan bewust uit.
 - **De OGC-API zonder inlog** (sinds 5 december): `/ogc` en alles eronder is openbaar, alleen GET, met CORS open en zonder secrets (zie "Downloads en OGC-API"). Getest in `wrangler dev`: `/ogc` geeft 200, `/`, `/app.js` en `/ogc.js` gaan naar de inlog, `/api/rk` geeft 401.
 - **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
-- **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API van PDOK, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
+- **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API en de Locatieserver van PDOK, de handle-dienst `hdl.handle.net`, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
 - **Secrets**: `AUTH_USER`, `AUTH_PASS`, `TRIPLY_TOKEN`. Zonder secrets geeft de Worker 503 op alles (dicht, niet open).
 
 Lokaal testen (getest op 1 december: inlog, zoeken met zeven bronnen, objectscherm met oude kaarten en tijdschuif, DANS-rapport op p. 150, geen CSP-fouten; op 3 december de datacontrole: `#status` 28 × in orde, inclusief de GitHub-API, catalogus 6 van 6 via het NDE Datasetregister, `#aanwas`, geen CSP-fouten): de startconfiguratie `edv-demo-worker` (poort 8787). Die zet `AUTH_USER` en `AUTH_PASS` als lokale testwaarden in de omgeving en laat `TRIPLY_TOKEN` uit de Windows-gebruikersvariabele komen; wrangler leest ze uit de omgeving ("Using secrets defined in process.env"). **Geef het token niet als `--var` mee**: `npx` zet de hele opdrachtregel in zijn log.
@@ -633,7 +690,6 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 
 - **Bronfout geodiensten:** elke jaarlaag `paleogeografischekaarten:paleogeografie_waterlopen_<jaar>` geeft via WFS alle 12 jaren terug (26 MB per aanroep, de hele landelijke kaart). Onder belasting weigert de server dan met HTTP 400. De pagina houdt alleen het jaar van de laag over, en vraagt een laag die via WFS mislukt opnieuw op via WMS GetFeatureInfo. Te melden bij de beheerder van de geodiensten.
 - Elke WFS/WMS-aanroep: eerst `{workspace}/ows`; bij een fout na een halve seconde het algemene `/ows`.
-- Nog niet gebouwd: beeldbank als Elastic-bron (wacht op de oogst). De Worker is gebouwd en lokaal getest, nog niet gedeployed.
 - Veel zoeksets tegelijk (vijftien parallel) geven 503 bij de SPARQL-ingang van `rce/gemeentegeschiedenis`; in de demo loopt er steeds één.
 - Het paneel API-verkeer tekent met `setTimeout`, niet met `requestAnimationFrame`: die loopt niet in een verborgen tabblad.
 
@@ -659,6 +715,9 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 | `projectie.js` | van CEO naar één document: de paden in `rce/cho` naast het document in de zoekprojectie |
 | `download.js` | downloads: CSV en GeoJSON van wat op het scherm staat, en een aanroep uit het paneel API-verkeer als CSV |
 | `ogc.js` | OGC API Features op de zoekprojectie (`/ogc`); zonder DOM, gebruikt door `server.mjs` en de Worker |
+| `verwijzingen.js` | de vaste verwijzingen naar buiten de LDV (handle, monumentenregister, kennisbank) per soort object; zonder imports, gebruikt door `bronnen.js` en `ogc.js` |
+| `versie.js` | het versienummer van de demo, op één plek: voor de kopregel van de pagina, `/ogc` (startpagina en OpenAPI) en `/api/plek` (`over.versie`). Zie `CHANGELOG.md` in de hoofdmap |
+| `adres.js` | zoeken op adres: de Locatieserver van PDOK, en het rijksmonument op het adres via het BAG-verblijfsobject; zonder DOM, gebruikt door `app.js` en `plek-api.js` |
 | `worker/worker.js`, `wrangler.jsonc`, `.assetsignore` | de Cloudflare Worker voor online (inlog en proxyroutes) |
 | `voorbeelden.json` | de vijftien voorbeelden |
 | `oude-kaarten.js`, `oude-kaarten.json` | Allmaps: index van gegeorefereerde kaarten en de hulpfuncties (overgenomen uit `elastic-ceo`) |

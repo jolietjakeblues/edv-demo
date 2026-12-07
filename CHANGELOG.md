@@ -1,0 +1,112 @@
+# Changelog
+
+Wat er per versie van de EDV-demo bij kwam of veranderde. Nieuwste versie bovenaan.
+
+De nummering volgt [SemVer](https://semver.org/lang/nl/). De versies 0.x zijn de opbouw; 1.0.0 is de versie voor de
+stuurgroep van 17 december 2026. Elke versie heeft een tag `v<nummer>` in git. De tags tot en met v0.3.0 zijn op
+7 december met terugwerkende kracht gezet, op de laatste commit van die dag. Het nummer van de versie die draait, staat
+in `site/versie.js` en is te zien in de kopregel van de pagina, op `/ogc` en in het antwoord van `/api/plek`.
+
+De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieuw, Veranderd, Hersteld.
+
+## [Nog niet uitgebracht]
+
+Niets.
+
+## [0.4.0] - 2026-12-07
+
+Vaste verwijzingen, zoeken op adres en het complex op het overzicht.
+
+### Nieuw
+
+- **Vaste verwijzingen** bij een rijksmonument, naast de link naar de LDV: de handle
+  (`hdl.handle.net/21.12144/<objectnummer>`), het monumentenregister en de kennisbank. Een complex krijgt het
+  monumentenregister en de kennisbank, een gezicht en werelderfgoed de kennisbank. De regels staan in
+  `site/verwijzingen.js`.
+- De vaste verwijzingen staan ook in de OGC-API (`/ogc`, als eigenschap en als link `related`) en in `/api/plek`.
+- Op het overzicht staat achter de handle of hij al bestaat. De handles zijn op 7 december nog niet aangemaakt.
+- **Zoeken op adres** (`site/adres.js`): een straat met huisnummer en plaats, in het zoekveld en in de keuzebalk. Het
+  adres komt van de Locatieserver van PDOK; het rijksmonument volgt uit het BAG-verblijfsobject in de
+  kennisregistratie. Staat er geen monument, dan toont de pagina wat er rond die plek speelt.
+- `/api/plek?adres=…`: hetzelfde als één antwoord in JSON.
+- **Complex op het overzicht**: hoort een monument bij een complex, dan staan de naam, het complexnummer en de andere
+  monumenten van het complex erbij, met een eigen laag op de kaart.
+- Het versienummer (`site/versie.js`) in de kopregel, op `/ogc` en in `/api/plek`.
+- `CHANGELOG.md` en `LICENSE` (EUPL-1.2).
+
+### Veranderd
+
+- De Content-Security-Policy van de Worker laat aanroepen naar `hdl.handle.net` toe, voor de controle of een handle
+  bestaat.
+- De OpenAPI-beschrijving van de OGC-API (`/ogc/api`) noemt de versie van de demo; daar stond vast 0.1.0.
+- README's bijgewerkt naar de stand van 7 december.
+
+## [0.3.0] - 2026-12-05
+
+De data zonder de pagina, en de nieuwe naam EDV-demo.
+
+### Nieuw
+
+- **Downloads**: een zoekresultaat, de monumenten in een gebied en een overzicht als CSV of GeoJSON; een kaartlaag ook
+  als Shapefile. Elke vraag in het paneel API-verkeer is als CSV te bewaren (`site/download.js`).
+- **OGC API Features** op `/ogc`: zes kaartlagen uit de kennisregistratie (rijksmonumenten, gezichten, werelderfgoed,
+  archeologische terreinen, onderzoeksgebieden, vondstlocaties), openbaar, te openen in QGIS en ArcGIS
+  (`site/ogc.js`).
+- **Eén API per plek** op `/api/plek`: het overzicht van een rijksmonument, een naam of een punt als één antwoord in
+  JSON, met de stappen en elke aanroep erbij (`site/plek.js`, `site/plek-api.js`). Openbaar, zonder de Rijkscollectie.
+- Het scherm **API**: de downloads, de kaartlagen met hun aantallen en een proef met `/api/plek`.
+- Het blok **Van CEO naar één document** op het overzicht: hoe de zoekdienst van de knopen in de linked data één
+  document maakt (`site/projectie.js`).
+- Bij records uit de bibliotheek een label voor e-document, pdf, film en cd-rom.
+
+### Veranderd
+
+- De demo heet **EDV-demo** (was LDV-demo); de Worker heet `edv-demo`.
+- `/ogc` en `/api/plek` staan open, zonder inlog; de rest van de demo blijft achter de inlog.
+- De README legt het verschil uit tussen 63.098 rijksmonumenten in de zoekdienst en 63.133 in `rce/cho`.
+
+## [0.2.0] - 2026-12-03
+
+Datacontrole, en de README voor de hele repository.
+
+### Nieuw
+
+- **Datacontrole** met drie tabbladen: Diensten (werken de zoekdiensten, kaartdiensten en pipelines?), Datakwaliteit
+  (de datasets, het NDE Datasetregister en de bekende fouten in de bronnen, live geteld) en Data-aanwas (wat er per
+  dag bij komt in `rce/cho`, uit de CHO Diff Monitor; `site/aanwas.js`).
+- `README.md` in de hoofdmap.
+- `wrangler.jsonc` in de hoofdmap, zodat `npx wrangler deploy` ook daar de goede Worker bijwerkt.
+
+### Hersteld
+
+- Zoeken: "Huis de Groote Scheere" en andere namen met oude spelling of een voorvoegsel.
+- Rapporten uit de AKB: dubbele records samengevoegd en de volgorde van de treffers.
+- Teksten en opmaak op de schermen.
+
+## [0.1.0] - 2026-12-02
+
+De eerste versie in deze repository.
+
+### Nieuw
+
+- **Zoeken in alle bronnen met één vraag**: de kennisregistratie, Monumenten in Nederland, de archeologische
+  rapporten (AKB), de bibliotheek, BoneInfo, RADAR en de Rijkscollectie. Elke bron is een kolom.
+- **Het overzicht van één rijksmonument**: kaart, register, rapporten en boeken, de Rijkscollectie, oude kaarten, het
+  landschap door de tijd, de gemeente door de tijd en de kaartlagen van de RCE.
+- Het paneel **API-verkeer**: elke aanroep met de vraag, het antwoord, de duur en dezelfde vraag als `curl`.
+- **DANS-rapporten** openen op de pagina waar het zoekwoord staat.
+- Zoeken in trappen (andere spelling, een woord minder) en **alles in één overzicht** (het dossier): wat bij een naam
+  hoort, gevonden via monumentnummer, zaaknummer, naam en ligging.
+- Zoeken op nummer: een getal is een rijksmonumentnummer.
+- **Gebieden**: welke monumenten liggen in een beschermd gezicht of werelderfgoed, met de aantallen per functie.
+- **Muurschilderingen** en de **beeldbank** als bron.
+- Wat binnen 250 m ligt, op de kaart van het overzicht.
+- De pagina Diensten (`#status`), vijftien voorbeelden, een lokale Node-server en een Cloudflare Worker met inlog.
+- De zoekprojecties voor de AKB, de bibliotheek en de beeldbank (`elastic/`) en de inventaris van de geodiensten
+  (`geodiensten/`).
+
+[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/jolietjakeblues/edv-demo/releases/tag/v0.1.0

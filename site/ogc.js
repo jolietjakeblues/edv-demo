@@ -16,6 +16,7 @@
 // (@id.keyword) en wijst de link "next" met cursor=<laatste URI> naar het vervolg (search_after). QGIS volgt die link.
 
 import { verwijzingen } from './verwijzingen.js';
+import { VERSIE } from './versie.js';
 
 const ELASTIC = 'https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/erfgoed/services/Erfgoed-ceo/_search';
 const NS = 'https://linkeddata cultureelerfgoed nl/def/ceo-elastic#';
@@ -133,7 +134,7 @@ function openapi(basis, maximum) {
   const json = (beschrijving, type = 'application/json') => ({ 200: { description: beschrijving, content: { [type]: { schema: { type: 'object' } } } }, 400: { description: 'Ongeldige vraag' }, 404: { description: 'Niet gevonden' } });
   return {
     openapi: '3.0.3',
-    info: { title: 'EDV-demo: OGC API Features op de kennisregistratie', version: '0.1.0', description: 'Demo. Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening van de RCE als GeoJSON. Elke aanroep is één zoekvraag aan de Elastic-service Erfgoed-ceo; er wordt niets opgeslagen.' },
+    info: { title: 'EDV-demo: OGC API Features op de kennisregistratie', version: VERSIE, description: 'Demo. Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening van de RCE als GeoJSON. Elke aanroep is één zoekvraag aan de Elastic-service Erfgoed-ceo; er wordt niets opgeslagen.' },
     servers: [{ url: basis }],
     paths: {
       '/': { get: { operationId: 'getLandingPage', summary: 'Startpagina', responses: json('Links naar de onderdelen') } },
@@ -221,6 +222,7 @@ export async function ogc(url, basis, fetchFn = fetch, opties = {}) {
       return goed({
         title: 'EDV-demo: OGC API Features op de kennisregistratie van de RCE',
         description: 'Demo. Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening als kaartlaag (GeoJSON, WGS84). In QGIS: Laag toevoegen > WFS / OGC API - Features, en dit adres invullen. Elk object heeft in "uri" zijn adres in de linked data; een rijksmonument heeft ook "handle", "monumentenregister" en "kennisbank", een gezicht en werelderfgoed "kennisbank".',
+        versie: VERSIE,
         links: [
           { href: basis, rel: 'self', type: 'application/json', title: 'Deze pagina' },
           { href: `${basis}/api`, rel: 'service-desc', type: 'application/vnd.oai.openapi+json;version=3.0', title: 'Beschrijving van de API (OpenAPI 3.0)' },

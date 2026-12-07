@@ -14,6 +14,7 @@
 <body>
   <header class="kop">
     <a class="merk" href="#zoek=tempels%20Elst"><strong>EDV-demo</strong> <span>één vraag, alle bronnen</span></a>
+    <span id="versie" class="versie"></span>
     <nav aria-label="Hoofdmenu">
       <a href="#zoek=tempels%20Elst" data-scherm="zoek">Zoeken</a>
       <a href="#voorbeelden" data-scherm="voorbeelden">Voorbeelden</a>
@@ -43,13 +44,13 @@
   <template id="t-zoek">
     <h1 class="sr">Zoeken in alle bronnen</h1>
     <ol class="stappenbalk" aria-label="Waar ben je"><li class="nu"><span>1</span> Zoek</li><li class="nu"><span>2</span> Kies een treffer</li><li><span>3</span> Overzicht: kaart en alles wat de bronnen weten</li></ol>
-    <p class="uitleg">Typ een naam of plaats. Elke kolom is een bron. <a href="#hulp">Meer uitleg</a></p>
+    <p class="uitleg">Typ een naam, plaats of adres. Elke kolom is een bron. <a href="#hulp">Meer uitleg</a></p>
     <section class="zoekbalk">
       <form id="zoekform">
         <input id="q" type="search" autocomplete="off" aria-label="Zoekvraag" placeholder="Zoek in alle bronnen, bv. tempels Elst">
         <button type="submit">Zoek</button>
       </form>
-      <p class="voorbeelden">Probeer: <a href="#zoek=tempels%20Elst">tempels Elst</a> · <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a> · <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> · <a href="#voorbeelden">meer voorbeelden</a></p>
+      <p class="voorbeelden">Probeer: <a href="#zoek=tempels%20Elst">tempels Elst</a> · <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a> · <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> · <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> · <a href="#voorbeelden">meer voorbeelden</a></p>
       <p class="kiesgebied"><label>Monumenten in een gezicht of werelderfgoed: <select id="kies-gebied"><option value="">Kies een gebied…</option></select></label></p>
     </section>
     <div id="zoekkaart" class="kaart"></div>
@@ -59,6 +60,7 @@
   <template id="t-object">
     <form class="kiesbalk" id="kiesbalk">
       <label>Ander monument: rijksmonumentnummer <input id="kies-rm" inputmode="numeric" pattern="[0-9]+" size="8" placeholder="bv. 11872"></label>
+      <label>of een adres <input id="kies-adres" type="search" autocomplete="off" size="24" placeholder="bv. Markt 87 Delft"></label>
       <button type="submit">Open</button>
       <label>of een voorbeeld <select id="kies-voorbeeld"><option value="">kies…</option></select></label>
       <span class="bronregel">of klik op de kaart om een plek te openen</span>
@@ -116,7 +118,7 @@
       <p>Wat deze pagina toont, kun je ook meenemen: als bestand, als kaartlaag in je eigen GIS, of als één antwoord voor je eigen programma. Er staat nergens een kopie klaar. Elk bestand, elke kaartlaag en elk antwoord wordt op het moment van de vraag gemaakt uit dezelfde bronnen als de pagina.</p>
 
       <h2>De kennisregistratie als kaartlaag (OGC API Features)</h2>
-      <p>Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening, op een adres dat QGIS en ArcGIS begrijpen. Elk object heeft in het veld <code>uri</code> zijn adres in de linked data.</p>
+      <p>Rijksmonumenten, gezichten, werelderfgoed en archeologie uit de Linked Data Voorziening, op een adres dat QGIS en ArcGIS begrijpen. Elk object heeft in het veld <code>uri</code> zijn adres in de linked data. Een rijksmonument heeft ook zijn <code>handle</code> en zijn adres in het <code>monumentenregister</code> en de <code>kennisbank</code>; een gezicht en werelderfgoed hebben <code>kennisbank</code>.</p>
       <p class="api-adres"><code id="api-adres"></code> <button type="button" class="knop" id="api-kopieer">kopieer het adres</button></p>
       <ol>
         <li>In QGIS: <strong>Laag</strong> → <strong>Laag toevoegen</strong> → <strong>WFS / OGC API - Features</strong>.</li>
@@ -135,7 +137,7 @@
       <ul id="plek-voorbeelden"></ul>
       <form id="plekform" class="plekform">
         <label for="plek-q">Probeer het hier:</label>
-        <input id="plek-q" type="search" placeholder="rijksmonumentnummer of naam, bv. 14948" value="14948">
+        <input id="plek-q" type="search" placeholder="rijksmonumentnummer, naam of adres, bv. 14948" value="14948">
         <button type="submit" class="knop">Vraag het overzicht</button>
       </form>
       <div id="plek-uit" aria-live="polite"></div>
@@ -159,7 +161,7 @@
       <p>Deze pagina laat zien hoe de voorkant van de Erfgoed Data Voorziening (EDV) van de RCE zou kunnen werken, op de data in de Linked Data Voorziening (LDV): één vraag aan alle bronnen, en alles over één plek bij elkaar. De pagina slaat zelf niets op en kopieert geen data: alles komt op het moment zelf uit de bron. Rechts, in het paneel <strong>API-verkeer</strong>, staat elke vraag die de pagina stelt.</p>
       <h2>Het werkt in drie stappen</h2>
       <ol>
-        <li><strong>Zoek.</strong> Typ een naam of plaats, bijvoorbeeld <a href="#zoek=Maastricht">Maastricht</a> of <a href="#zoek=tempels%20Elst">tempels Elst</a>. De vraag gaat tegelijk naar negen bronnen; elke kolom is een bron.</li>
+        <li><strong>Zoek.</strong> Typ een naam, plaats of adres, bijvoorbeeld <a href="#zoek=Maastricht">Maastricht</a>, <a href="#zoek=tempels%20Elst">tempels Elst</a> of <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a>. De vraag gaat tegelijk naar negen bronnen; elke kolom is een bron.</li>
         <li><strong>Kies een treffer.</strong> Klik op <strong>Bekijk overzicht</strong> bij een monument of plek. Rijksmonumenten staan in de eerste kolom bovenaan.</li>
         <li><strong>Overzicht.</strong> Eén pagina met de kaart, het register, beelden, rapporten en boeken, de gemeente door de tijd, oude kaarten en kaartlagen.</li>
       </ol>
@@ -168,6 +170,9 @@
         <li><strong>Soepel zoeken:</strong> elk woord telt ook in oude of nieuwe spelling ("Groote" en "Grote"), en "Huis" of "Kasteel" voor een naam hoeft niet. Vindt een bron niets met alle woorden, dan probeert hij het zonder het meest algemene woord of met een iets andere spelling. In de kolom staat wat hij deed. Wie precies wil zoeken gebruikt <code>AND</code>, <code>OR</code>, <code>"aanhalingstekens"</code> of <code>*</code>.</li>
         <li><strong>Welke monumenten liggen in een gezicht of werelderfgoed?</strong> Kies een gebied uit de lijst onder het zoekveld, of typ <a href="#zoek=stadsgezicht%20Dordrecht">stadsgezicht Dordrecht</a> of <a href="#zoek=werelderfgoed%20Beemster">werelderfgoed Beemster</a>. De pagina haalt het vlak van het gebied op en vraagt elke bron wat erin ligt. Met de knoppen per functie (woonhuis, kerk, molen) kies je één soort monument; typen kan ook: <a href="#zoek=kerken%20in%20stadsgezicht%20Dordrecht">kerken in stadsgezicht Dordrecht</a>. Op het overzicht van een monument staat in welk gezicht of werelderfgoed het ligt.</li>
         <li><strong>Zoeken op nummer:</strong> een getal is een rijksmonumentnummer, bijvoorbeeld <a href="#zoek=13417">13417</a>. Kent een bron het nummer niet, dan zoekt hij wat binnen 250 m van het monument ligt, en anders op de naam.</li>
+        <li><strong>Zoeken op adres:</strong> typ een straat met een huisnummer, bijvoorbeeld <a href="#zoek=Grote%20Molenstraat%202%20Elst">Grote Molenstraat 2 Elst</a> of <a href="#zoek=Markt%2087%20Delft">Markt 87 Delft</a>. Boven de kaart staat dan welk rijksmonument op dat adres staat. Staat er geen, dan krijg je het overzicht van de plek. Het adres komt van de Locatieserver van PDOK; het monument is gevonden via het BAG-verblijfsobject. Op een overzicht kan het ook, in het veld "of een adres".</li>
+        <li><strong>Vaste verwijzingen:</strong> bij een rijksmonument staan naast de link naar de LDV ook de handle, het monumentenregister en de kennisbank van de RCE; bij een complex, gezicht of werelderfgoed wat daarvan bestaat. Op het overzicht staat achter de handle of hij al bestaat.</li>
+        <li><strong>Complex:</strong> hoort een monument bij een complex, dan staat dat onder de kop, met de andere monumenten van het complex in een blok en paars op de kaart. Probeer <a href="#rm=511110">rijksmonument 511110</a> (Vinkenduin).</li>
         <li><strong>Muurschilderingen:</strong> deze bron heeft geen zoekdienst; de pagina vraagt hem live met SPARQL. Probeer <a href="#zoek=Christoffel">Christoffel</a>.</li>
         <li><strong>Door de tijd:</strong> begin met <code>gemeente</code>, bijvoorbeeld <a href="#zoek=gemeente%20Overbetuwe">gemeente Overbetuwe</a>: de pagina zoekt dan ook op de oude gemeentenamen.</li>
         <li><strong>Geen rijksmonument?</strong> Klik boven de kolommen op <strong>Alles over … in één overzicht</strong>. Dat werkt ook voor een archeologisch terrein, zoals <a href="#dossier=Huis%20de%20Groote%20Scheere">Huis de Groote Scheere</a>.</li>

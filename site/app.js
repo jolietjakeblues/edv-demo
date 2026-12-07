@@ -16,6 +16,8 @@ import { leesGebiedsvraag, gebiedenLijst, kiesGebied, laadGebied, monumentenIn, 
 import { muurschilderingen, BRON_MUUR } from './muur.js';
 import { vanCeoNaarDocument, padTekst, DIEPTE } from './projectie.js';
 import { bewaarCsv, bewaarGeoJson, downloadbalk, downloadsVoor, wfsAls, laagAls } from './download.js';
+import { lijktAdres, zoekAdres, monumentenOpAdres } from './adres.js';
+import { VERSIE, VERSIE_DATUM } from './versie.js';
 
 // Het eigen OGC-adres van de demo (ogc.js, via de server of de Worker): de kennisregistratie als kaartlaag.
 const OGC_EIGEN = `${location.origin}/ogc`;
@@ -50,12 +52,28 @@ function markeer(s) { const p = el('p', 'tekst'); p.innerHTML = esc(s).replace(/
 const objectLink = rm => { const a = el('a', 'naar-object', `Bekijk overzicht van rijksmonument ${rm} →`); a.href = `#rm=${rm}`; return a; };
 const r5 = x => Number(x).toFixed(5);
 const plekHash = p => `#plek=${r5(p.lat)},${r5(p.lon)}`;
+// Een plek met een naam erbij (een adres uit de Locatieserver): de naam staat dan boven het overzicht.
+const adresHash = a => `${plekHash(a)},${encodeURIComponent(a.naam)}`;
 const plekLink = p => { const a = el('a', 'naar-object', 'Bekijk overzicht van deze plek →'); a.href = plekHash(p); return a; };
 
 // Bovenaan elk objectscherm: een ander object kiezen (rijksmonumentnummer, voorbeeld, of een klik op de kaart).
 function kiesbalk(map) {
   const form = $('kiesbalk'), sel = $('kies-voorbeeld');
-  form.addEventListener('submit', ev => { ev.preventDefault(); const v = $('kies-rm').value.trim(); if (/^\d+$/.test(v)) location.hash = `rm=${v}`; });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const v = $('kies-rm').value.trim(), adres = $('kies-adres').value.trim();
+    if (/^\d+$/.test(v)) { location.hash = `rm=${v}`; return; }
+    if (!adres) return;
+    // Een adres: is het één adres met één monument, dan meteen naar dat overzicht; zonder monument naar de plek.
+    // Bij twijfel (meer adressen of meer monumenten) naar het zoekscherm, waar de keuzes staan.
+    const adressen = await zoekAdres(adres).catch(() => []);
+    if (adressen.length === 1) {
+      const mon = await monumentenOpAdres(adressen[0].vbo).catch(() => null);
+      if (mon?.length === 1) { location.hash = `rm=${mon[0].rm}`; return; }
+      if (mon && !mon.length) { location.hash = adresHash(adressen[0]).slice(1); return; }
+    }
+    location.hash = `zoek=${encodeURIComponent(adres)}`;
+  });
   fetch('voorbeelden.json').then(r => r.json()).then(({ voorbeelden }) => {
     for (const v of voorbeelden) {
       const o = el('option', null, `${v.nr || '★'} ${v.titel}`);
@@ -125,7 +143,7 @@ function tekenVerkeer(log) {
 function systeem(url) {
   try { const u = new URL(url, location.href); const m = /\/datasets\/([^/]+\/[^/]+)/.exec(u.pathname); return m ? m[1] : u.host === location.host && u.pathname.startsWith('/ogc') ? 'OGC-API van de demo (op rce/erfgoed)' : u.host === location.host && u.pathname === '/api/plek' ? 'API van de demo (op de LDV)' : u.pathname.startsWith('/api/rk') ? 'rce/rijkscollectie-rce' : u.pathname.startsWith('/api/dans') ? 'DANS' : u.host === location.host ? 'deze pagina' : u.hostname; } catch { return url; }
 }
-const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', API: 'overzicht', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst', Handle: 'vaste verwijzing' };
+const SOORT_UITLEG = { Elastic: 'zoekdienst', SPARQL: 'linked data', WFS: 'kaartdienst', WMS: 'kaartdienst', OGC: 'kaartdienst', API: 'overzicht', Allmaps: 'oude kaart', DANS: 'rapportenarchief', Index: 'lijst', Handle: 'vaste verwijzing', PDOK: 'adressen' };
 function regel(e) {
   const li = el('li');
   const d = el('details');
@@ -269,6 +287,26 @@ function gebiedskeuze(kg, uitgesteld = false) {
   for (const soort of ['pointerenter', 'focus']) kg.addEventListener(soort, vul);
 }
 
+// Zoeken op adres (adres.js): per adres de rijksmonumenten die er staan, of anders de weg naar het overzicht van de plek.
+async function adresVak(q, vak) {
+  let adressen;
+  try { adressen = await zoekAdres(q); } catch { return; }
+  if (!adressen.length) return;
+  const rijen = await Promise.all(adressen.map(async a => ({ a, mon: await monumentenOpAdres(a.vbo).catch(() => []) })));
+  if (!vak.isConnected) return;
+  const een = adressen.length === 1;
+  vak.replaceChildren(
+    el('h2', null, een ? `Dit is ook een adres: ${adressen[0].naam}` : 'Dit kan ook een adres zijn'),
+    el('ul', 'adressen', rijen.map(({ a, mon }) => {
+      const plek = el('a', mon.length ? null : 'naar-object', mon.length ? 'alles rond dit adres →' : 'Bekijk wat er op deze plek speelt →'); plek.href = adresHash(a);
+      return el('li', null, een ? '' : el('strong', null, `${a.naam}: `),
+        mon.length ? `${een ? 'Op dit adres' : 'hier'} ${mon.length === 1 ? 'staat een rijksmonument' : `staan ${mon.length} rijksmonumenten`}. ` : `${een ? 'Op dit adres staat' : 'hier staat'} geen rijksmonument. `,
+        mon.map(m => { const l = el('a', 'naar-object', `Rijksmonument ${m.rm}${m.functie ? `: ${m.functie}` : ''} →`); l.href = `#rm=${m.rm}`; return l; }), ' ', plek);
+    })),
+    el('p', 'bronregel', 'Het adres komt van de Locatieserver van PDOK (BAG). Of er een rijksmonument staat, volgt uit het BAG-verblijfsobject van het adres: dat staat ook in de kennisregistratie. De kolommen hieronder zoeken op de woorden.'));
+  vak.hidden = false;
+}
+
 function toonZoek(q) {
   $('scherm').replaceChildren($('t-zoek').content.cloneNode(true));
   $('q').value = q;
@@ -298,6 +336,9 @@ function toonZoek(q) {
     ['GeoJSON', () => { const n = treffers.filter(t => t.geom).length; if (!n) return 'geen treffers met een ligging'; bewaarGeoJson(`zoek ${q}`, treffers.map(({ breedte, lengte, ...t }) => t)); return `${nl(n)} van ${nl(treffers.length)} treffers hebben een ligging`; }],
   ], el('span', 'bronregel', 'of open ', ogcLink)));
   const gv = leesGebiedsvraag(q);
+  // Een adres (straat en huisnummer): de Locatieserver van PDOK geeft het punt en het BAG-verblijfsobject, en daarmee
+  // het rijksmonument op dat adres. Het vak staat boven de kaart; de kolommen zoeken gewoon op de woorden.
+  if (!gv && lijktAdres(q)) { const vak = el('section', 'zoekset adres'); vak.hidden = true; $('zoekkaart').before(vak); adresVak(q, vak); }
   if (!gv && !/^gemeente\s/i.test(q)) { const a = el('a', null, `Alles over “${q}” in één overzicht →`); a.href = `#dossier=${encodeURIComponent(q)}`; $('zoekform').after(el('p', 'naar-dossier', a, el('span', 'bronregel', ' of kies hieronder een treffer'))); }
   const zoek = (set, naamBijNummer = '', puntBijNummer = null, gebied = null) => {
     for (const bron of BRONNEN) kolommen.append(zoekBron(bron, q, laag, set, naamBijNummer, puntBijNummer, gebied));
@@ -494,7 +535,54 @@ async function toonObject(rm) {
   $('blokken').append(sectie);
   toonDossier(null, `rm:${rm}`, { stappen, kern: kernDeel, lijst: lijstDeel });
   blokProjectie(rm, kop);
+  blokComplex(r0.rm, map, kop, punt?.point);
   if (lat != null) omgeving(map, lat, lon);
+}
+
+// Hoort het monument bij een complex? De zoekdienst kent per complex zijn monumenten (heeftRijksmonument) en het
+// hoofdobject, en per monument het complex (isOnderdeelVanComplex). Eén vraag per overzicht; alleen bij een complex
+// komt er een regel onder de kop, een blok met de monumenten van het complex en een laag op de kaart (paars).
+async function blokComplex(uri, map, kop, eigenPunt) {
+  const E = k => `https://linkeddata cultureelerfgoed nl/def/ceo-elastic#${k}`, bron = BRONNEN.find(b => b.key === 'erfgoed');
+  let complexen;
+  try {
+    complexen = (await elastic('Hoort dit monument bij een complex?', bron.pad, { size: 3, query: { bool: { filter: [
+      { term: { [E('klasse')]: 'https://linkeddata.cultureelerfgoed.nl/def/ceo#Complex' } }, { term: { [E('heeftRijksmonument')]: uri } }] } } })).hits.hits;
+  } catch { return; }
+  for (const c of complexen) {
+    const s = c._source, cUri = s['@id'] ?? c._id, nr = eerste(s, E('complexnummer')), hoofd = eerste(s, E('heeftHoofdobject'));
+    const naam = eerste(s, E('naam')), titel = naam && naam !== '-' ? naam : `complex ${nr ?? ''}`.trim();
+    const b = blok(`Complex: ${titel}`, 'de monumenten van dit complex, uit de zoekdienst Erfgoed-ceo (isOnderdeelVanComplex)');
+    $('blokken').prepend(b.b);
+    const spring = el('button', 'knop', 'Bekijk het complex ↓'); spring.type = 'button';
+    spring.addEventListener('click', () => b.b.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const hoeveel = el('span');
+    kop.append(el('p', 'complexregel', el('strong', null, 'Hoort bij complex: '), titel, nr ? ` (complexnummer ${nr})` : '', uri === hoofd ? ', als hoofdobject' : '', hoeveel, ' · ', link(cUri, 'LDV'),
+      verwijsLinks(verwijzingen({ klasse: 'Complex', complexnummer: nr })).flatMap(([t, h]) => [' · ', link(h, t)]), ' ', spring));
+    try {
+      const d = await elastic(`De monumenten van complex ${titel}`, bron.pad, { size: 300, track_total_hits: true, _source: { excludes: [E('omschrijving')] }, query: { term: { [E('isOnderdeelVanComplex')]: cUri } } });
+      const leden = d.hits.hits.map(h => { const k = bron.kaart(h._source), id = h._source['@id'] ?? h._id;
+        return { k, id, zelf: id === uri, hoofd: id === hoofd, functie: eerste(h._source, E('hoofdfunctie')), adres: eerste(h._source, E('volledigAdres')), plaats: eerste(h._source, E('woonplaatsnaam')), geom: mapGeometryFor(h._source) }; })
+        .sort((x, y) => y.hoofd - x.hoofd || Number(x.k.rm) - Number(y.k.rm));
+      b.zet(d.hits.total.value);
+      hoeveel.textContent = `, ${nl(d.hits.total.value)} monumenten`;
+      const regel = m => el('li', null, el('strong', null, kort(m.k.titel, 90)), m.hoofd ? el('span', 'chip', 'hoofdobject') : '', m.zelf ? el('span', 'chip k-rm', 'dit monument') : '',
+        el('div', 'bronregel', [m.functie, `rijksmonument ${m.k.rm}`, m.k.status === 'rijksmonument' ? null : `status: ${m.k.status ?? 'onbekend'}`, m.adres !== m.k.titel ? m.adres : null, m.plaats].filter(Boolean).join(' · ')),
+        m.zelf || !m.k.rm ? '' : objectLink(m.k.rm));
+      // De andere monumenten op de kaart (paars), boven wat er in de buurt ligt.
+      const laag = L.featureGroup().addTo(map);
+      for (const m of leden) if (!m.zelf && m.geom) tekenGeometrie(laag, { kind: 'punt', point: m.geom.point }, '#6a1b9a',
+        el('div', 'buurtpopup', el('strong', null, kort(m.k.titel, 100)), el('div', 'bronregel', `${m.functie ?? 'monument'} in complex ${titel}${m.hoofd ? ' (hoofdobject)' : ''}`), m.k.rm ? objectLink(m.k.rm) : ''));
+      const opKaart = laag.getLayers().length;
+      const toon = el('button', 'knop', 'Toon het hele complex op de kaart ↑'); toon.type = 'button';
+      toon.addEventListener('click', () => { const vak = laag.getBounds(); if (eigenPunt) vak.extend([eigenPunt.lat, eigenPunt.lon]); map.fitBounds(vak.pad(0.15), { maxZoom: 18 }); laag.bringToFront(); $('objectkaart').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      b.inhoud.replaceChildren(
+        opKaart ? el('p', null, toon, el('span', 'bronregel', ` ${nl(opKaart)} andere ${opKaart === 1 ? 'monument staat' : 'monumenten staan'} paars op de kaart.`)) : '',
+        el('ul', 'objecten', leden.slice(0, 10).map(regel)),
+        leden.length > 10 ? el('details', 'uitklap', el('summary', null, `En nog ${nl(leden.length - 10)} monumenten`), el('ul', 'objecten', leden.slice(10).map(regel))) : '',
+        el('p', 'bronregel', 'Een complex heeft zelf geen ligging; de monumenten wel. Het hoofdobject staat bovenaan.'));
+    } catch (e) { b.fout(e); }
+  }
 }
 
 // Bestaat de handle al? Eén vraag aan de handle-dienst (hdl.handle.net staat aanroepen vanuit de browser toe). Het
@@ -598,17 +686,17 @@ async function blokRijkscollectie(rm, naam, plaats) {
 }
 
 // Een plek zonder eigen object (een klik op de kaart, of een treffer met alleen een ligging): alles rond dat punt.
-async function toonPlek(lat, lon) {
+async function toonPlek(lat, lon, naam = '') {
   $('scherm').replaceChildren($('t-object').content.cloneNode(true));
   const kop = $('objectkop');
   const map = maakKaart('objectkaart');
   kiesbalk(map);
   const laag = L.featureGroup().addTo(map);
-  tekenGeometrie(laag, { kind: 'punt', point: { lat, lon } }, '#154273', `Plek ${r5(lat)}, ${r5(lon)}`);
+  tekenGeometrie(laag, { kind: 'punt', point: { lat, lon } }, '#154273', naam || `Plek ${r5(lat)}, ${r5(lon)}`);
   map.fitBounds(buurtVak(lat, lon));
   kop.replaceChildren(
-    el('h1', null, `Plek ${r5(lat)}, ${r5(lon)}`),
-    el('p', 'sub', 'Geen eigen object: hieronder alles wat de bronnen rond dit punt weten. Op de kaart staat wat binnen ± 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten, dier- en plantenresten. Klik erop voor de naam en het overzicht.'),
+    el('h1', null, naam || `Plek ${r5(lat)}, ${r5(lon)}`),
+    el('p', 'sub', naam ? `Een adres uit de Locatieserver van PDOK (${r5(lat)}, ${r5(lon)}). ` : '', naam ? 'Hieronder' : 'Geen eigen object: hieronder', ' alles wat de bronnen rond dit punt weten. Op de kaart staat wat binnen ± 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten, dier- en plantenresten. Klik erop voor de naam en het overzicht.'),
     el('p', 'downloads', 'Deze plek als bestand: ', link(`${PLEK_API}?lat=${r5(lat)}&lon=${r5(lon)}`, 'wat ligt hier, en wat is erover bekend? JSON (API)')));
   // In welk beschermd gezicht of werelderfgoed ligt de plek?
   ligtIn(lat, lon).then(gebieden => {
@@ -1183,6 +1271,7 @@ async function toonApi() {
     ['Een rijksmonument: de kerk van Elst', '?rm=14948'],
     ['Een naam: Huis de Groote Scheere', `?q=${encodeURIComponent('Huis de Groote Scheere')}`],
     ['Een punt: alles binnen 50 m (hier ook de Romeinse limes, werelderfgoed)', '?lat=51.9199&lon=5.8494&straal=50'],
+    ['Een adres: Grote Molenstraat 2 in Elst (via het BAG-verblijfsobject naar de kerk en de toren)', `?adres=${encodeURIComponent('Grote Molenstraat 2 Elst')}`],
     ['Uitleg van de parameters', ''],
   ];
   $('plek-voorbeelden').replaceChildren(...pv.map(([tekst, v]) => el('li', null, link(`${PLEK_API}${v}`, tekst), el('div', 'bronregel', el('code', null, `/api/plek${decodeURIComponent(v)}`)))));
@@ -1190,7 +1279,7 @@ async function toonApi() {
     ev.preventDefault();
     const v = $('plek-q').value.trim(), uit = $('plek-uit');
     if (!v) return;
-    const url = `${PLEK_API}?${/^\d+$/.test(v) ? `rm=${v}` : `q=${encodeURIComponent(v)}`}`;
+    const url = `${PLEK_API}?${/^\d+$/.test(v) ? `rm=${v}` : `${lijktAdres(v) ? 'adres' : 'q'}=${encodeURIComponent(v)}`}`;
     uit.replaceChildren(el('p', 'laden', 'Het overzicht wordt samengesteld…'));
     try {
       const d = await call({ bron: 'API: wat speelt er op deze plek?', soort: 'API', url, accept: 'application/json', tel: j => j.aantallen?.onderdelen });
@@ -1230,7 +1319,7 @@ function route() {
   if (objectscherm) onthoudObject(`#${scherm}=${waarde}`);
   if (scherm === 'rm' && /^\d+$/.test(waarde)) return toonObject(waarde);
   if (scherm === 'vondst' && /^\d+(,\d+)?$/.test(waarde)) { const [id, wn] = waarde.split(','); return toonVondst(id, wn); }
-  if (scherm === 'plek' && /^-?[\d.]+,-?[\d.]+$/.test(waarde)) { const [lat, lon] = waarde.split(',').map(Number); return toonPlek(lat, lon); }
+  if (scherm === 'plek' && /^-?[\d.]+,-?[\d.]+(,.+)?$/.test(waarde)) { const [lat, lon, ...naam] = waarde.split(','); return toonPlek(Number(lat), Number(lon), naam.join(',')); }
   if (scherm === 'voorbeelden') return toonVoorbeelden();
   if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
   if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
@@ -1253,7 +1342,10 @@ $('reset').addEventListener('click', () => {
   location.reload();
 });
 
-$('toon-verkeer').addEventListener('change', e => document.body.classList.toggle('zonder-verkeer', !e.target.checked));
+// De versie in de kopregel (versie.js): zo is op het scherm te zien welke versie online staat.
+$('versie').textContent = `v${VERSIE}`;
+$('versie').title = `Versie ${VERSIE} van ${new Date(`${VERSIE_DATUM}T12:00:00`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+$('toon-verkeer').addEventListener('change',e => document.body.classList.toggle('zonder-verkeer', !e.target.checked));
 $('verkeer-wis').addEventListener('click', clearLog);
 onLog(tekenVerkeer);
 window.addEventListener('hashchange', route);

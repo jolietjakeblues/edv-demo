@@ -14,6 +14,9 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 
 ## Wat de demo laat zien
 
+- **Zoeken op adres** (sinds 7 december): een straat met een huisnummer geeft het rijksmonument op dat adres, of anders
+  alles rond dat adres. Het adres komt van de Locatieserver van PDOK; het monument wordt gevonden via het
+  BAG-verblijfsobject, dat ook in de kennisregistratie staat.
 - **Zoeken in negen bronnen tegelijk**: de kennisregistratie (`rce/cho`), Monumenten in Nederland, de archeologische
   rapporten (AKB), de bibliotheek, BoneInfo (dierresten), RADAR (plantenresten), de Rijkscollectie, de beeldbank en de
   muurschilderingen. Een getal is een rijksmonumentnummer. "gemeente Overbetuwe" zoekt ook onder de namen van vóór de
@@ -21,6 +24,9 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 - **Eén overzicht per monument of plek**:
   - de kaart, met wat er binnen 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten;
   - het register, beelden en de Rijkscollectie;
+  - de vaste verwijzingen naar buiten de LDV: de handle, het monumentenregister en de kennisbank van de RCE (ook bij
+    complexen, gezichten en werelderfgoed);
+  - het complex waar het monument bij hoort, met de andere monumenten van dat complex op de kaart;
   - rapporten, boeken en passages, met bij elk de sleutel waarlangs het gevonden is;
   - de gemeente door de tijd, de kaartlagen van de RCE en oude kaarten (Allmaps);
   - een schuif voor het landschap van 9000 v.Chr. tot nu.
@@ -41,9 +47,11 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
   elke kaartlaag als CSV, Shapefile of GeoJSON; elke vraag uit het paneel API-verkeer als CSV.
 - **Een OGC-API**: de kennisregistratie als kaartlaag voor QGIS en ArcGIS (OGC API Features), op het adres `/ogc`,
   openbaar en zonder inlog. Zes lagen: rijksmonumenten, gezichten, werelderfgoed, archeologische terreinen,
-  onderzoeksgebieden en vondstlocaties. Elk object heeft zijn URI in de linked data bij zich.
-- **Eén API voor "wat speelt er op deze plek?"**: het overzicht van een rijksmonument, een naam of een punt als één
-  JSON-antwoord, op het adres `/api/plek` (`?rm=14948`, `?q=Huis de Groote Scheere`, `?lat=51.92&lon=5.85`), openbaar
+  onderzoeksgebieden en vondstlocaties. Elk object heeft zijn URI in de linked data bij zich; een rijksmonument ook
+  zijn handle en zijn adres in het monumentenregister en de kennisbank.
+- **Eén API voor "wat speelt er op deze plek?"**: het overzicht van een rijksmonument, een naam, een adres of een punt
+  als één JSON-antwoord, op het adres `/api/plek` (`?rm=14948`, `?q=Huis de Groote Scheere`,
+  `?adres=Grote Molenstraat 2 Elst`, `?lat=51.92&lon=5.85`), openbaar
   en zonder inlog. Dezelfde logica als het overzicht op de pagina; in het antwoord staan ook de stappen en elke
   aanroep van een bron. De interne Rijkscollectie doet niet mee.
 - In de demo: het scherm **API** (`#api`). Uitleg en metingen: [site/README.md](site/README.md).
@@ -53,6 +61,8 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 
 - **GeoPackage**: de kaartdienst van de RCE levert het formaat niet en het is in een browser niet te maken. QGIS en
   ArcGIS openen GeoJSON en Shapefile en slaan een laag daarna op als GeoPackage.
+- **Handles**: de handles van de rijksmonumenten (`hdl.handle.net/21.12144/…`) zijn op 7 december nog niet aangemaakt.
+  De demo toont ze wel, en zegt op het overzicht of een handle al bestaat.
 - **Belasting**: de OGC-API en `/api/plek` staan sinds 5 december online en zijn daar met losse aanroepen getest
   (ook in QGIS), niet met veel verkeer tegelijk.
 
@@ -63,6 +73,8 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 | [`site/`](site/) | de demo zelf: een statische pagina (HTML, CSS en JavaScript-modules, Leaflet) met een kleine Node-server voor lokaal gebruik en een Cloudflare Worker voor online. Uitleg per scherm, de bronnen, de metingen en het online zetten: [site/README.md](site/README.md) |
 | [`elastic/`](elastic/) | de zoekprojecties (SPARQL CONSTRUCT) en het gereedschap om de Elastic-services in de LDV te maken: AKB, bibliotheek, beeldbank. Zie [elastic/README.md](elastic/README.md) |
 | [`geodiensten/`](geodiensten/) | een inventaris van alle kaartlagen op de GeoServer van de RCE, met de scripts die hem maakten. Zie [geodiensten/README.md](geodiensten/README.md) |
+| [`CHANGELOG.md`](CHANGELOG.md) | wat er per versie bij kwam of veranderde |
+| [`LICENSE`](LICENSE) | de licentie van de code: EUPL-1.2 |
 | [`bibliotheek-nieuw-model.md`](bibliotheek-nieuw-model.md) | wat er mis was met het nieuwe model van `rce/bibliotheek` (20 november), met de stand van 1 december |
 | [`zaak-in-cho-voorbeeld.ttl`](zaak-in-cho-voorbeeld.ttl) | voorstel voor de ETL: de zaakidentificatie als sleutel aan een kennisregistratie in `rce/cho`, als voorbeeld in Turtle |
 
@@ -83,7 +95,7 @@ secrets nodig zijn, staat in [site/README.md](site/README.md).
 
 ## Bronnen
 
-Alle data komt uit de LDV van de RCE (<https://linkeddata.cultureelerfgoed.nl>), onder meer de datasets:
+De erfgoeddata komt uit de LDV van de RCE (<https://linkeddata.cultureelerfgoed.nl>), onder meer de datasets:
 
 - `rce/cho`
 - `rce/afbeeldingen`
@@ -102,7 +114,23 @@ De kaarten komen van:
 - de GeoServer van de RCE (`services.rce.geovoorziening.nl`)
 - Allmaps
 
-De archeologische rapporten komen van DANS.
+De archeologische rapporten komen van DANS. Adressen komen van de Locatieserver van PDOK (BAG). Of een handle
+bestaat, vraagt de pagina aan de handle-dienst (`hdl.handle.net`).
+
+## Versies
+
+De demo heeft een versienummer (SemVer). Het staat in [`site/versie.js`](site/versie.js) en is te zien in de kopregel
+van de pagina, op `/ogc` en in het antwoord van `/api/plek` (`over.versie`). Wat er per versie veranderde, staat in
+[CHANGELOG.md](CHANGELOG.md); elke versie heeft een tag `v<nummer>` in git. De versies 0.x zijn de opbouw; 1.0.0 is de
+versie voor de stuurgroep van 17 december 2026.
+
+Een nieuwe versie maken: het nummer en de datum in `site/versie.js` aanpassen, `CHANGELOG.md` aanvullen, committen,
+een tag zetten (`git tag -a v0.5.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
+
+## Licentie
+
+De code in deze repository valt onder de [EUPL-1.2](LICENSE). De data is niet van deze repository: die komt op het
+moment van de vraag uit de bronnen hierboven en valt onder de voorwaarden van die bronnen.
 
 ## Verwante projecten
 
