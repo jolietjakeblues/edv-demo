@@ -224,7 +224,7 @@ H. Dionijsius in Tilburg, 8 monumenten).
 Aanleiding: de pitch voor de stuurgroep noemt als datadiensten onder meer exports en een OGC-API, en de demo had geen
 van beide. Er wordt niets klaargezet of bewaard: elk bestand en elke kaartlaag wordt bij de vraag gemaakt.
 
-**Downloads** (`download.js`; CSV volgens RFC 4180 met komma's en een BOM, GeoJSON in WGS84):
+**Downloads** (`download.js`; CSV volgens RFC 4180 met komma's en een BOM, GeoJSON in WGS84; een cel die een spreadsheet als formule zou lezen, krijgt een apostrof ervoor):
 
 | Waar | Wat | Hoe |
 |---|---|---|
@@ -232,7 +232,7 @@ van beide. Er wordt niets klaargezet of bewaard: elk bestand en elke kaartlaag w
 | Zoekscherm bij een gezicht of werelderfgoed | de monumenten op de kaart (tot 1.500) als CSV of GeoJSON | uit dezelfde vraag als de punten op de kaart |
 | Overzicht van een monument of plek | rapporten, boeken en passages als CSV; de objecten op de plek als GeoJSON | uit het dossier (`dossier.js`) |
 | Overzicht, kaartlagen | de hele kaartlaag als CSV, Shapefile of GeoJSON | een link naar de WFS van de RCE met een ander `outputFormat` |
-| Paneel API-verkeer, per regel | SPARQL en Elastic: knop "download als CSV"; WFS: links CSV, Shapefile, GeoJSON | SPARQL: dezelfde vraag met `Accept: text/csv`; Elastic: de treffers, één kolom per veld |
+| Paneel API-verkeer, per regel | SPARQL en Elastic: knop "download als CSV"; WFS: links CSV, Shapefile, GeoJSON | SPARQL: dezelfde vraag, het JSON-antwoord als tabel; Elastic: de treffers, één kolom per veld |
 
 GeoPackage kan niet: de kaartdienst kent `csv`, `SHAPE-ZIP`, `application/json`, KML en DXF, geen GeoPackage, en in de
 browser is het niet te maken zonder een SQLite-bibliotheek.
@@ -714,7 +714,7 @@ AKB-rapporten met een DANS-DOI hebben een knop "open het rapport op de vindplek 
   - `GET /api/dans/pdf/<id>`: volgt de doorverwijzing (alleen naar `objectstore.surf.nl`) en geeft het bestand inline door, met `Range` (206), zodat de browser alleen de stukken ophaalt die hij nodig heeft;
   - `HEAD /api/dans/pdf/<id>`: type en grootte.
   - Niets wordt opgeslagen of gecachet.
-- **Zoeken in de PDF.** pdf.js 3.11.174 (cdnjs) leest de tekst van elke pagina en telt de zoekwoorden. Woorden uit de titel van het rapport (meestal de plaats) tellen niet mee: "tempels Elst" zoekt naar "tempel". De PDF opent bij de eerste vermelding en springt na het tellen naar de pagina met de meeste vermeldingen; een inhoudsopgave of voorwoord gaat achteraan. Knoppen tonen de acht pagina's met de meeste vermeldingen. Elke sprong is een nieuw iframe (de PDF-viewer van Chrome negeert een gewijzigd `#page`).
+- **Zoeken in de PDF.** pdf.js 4.10.38 (cdnjs, als ES-module; sinds 8 december, eerder 3.11.174 met CVE-2024-4367) leest de tekst van elke pagina en telt de zoekwoorden. Woorden uit de titel van het rapport (meestal de plaats) tellen niet mee: "tempels Elst" zoekt naar "tempel". De PDF opent bij de eerste vermelding en springt na het tellen naar de pagina met de meeste vermeldingen; een inhoudsopgave of voorwoord gaat achteraan. Knoppen tonen de acht pagina's met de meeste vermeldingen. Elke sprong is een nieuw iframe (de PDF-viewer van Chrome negeert een gewijzigd `#page`).
 - **Gemeten op 1 december**, Elst-rapport (ZAR 31, DANS-ZRP-6RNN, 250 pagina's, 64 MB): "tempel" 448 keer op 100 pagina's, alle pagina's doorzocht in ongeveer 16 s; de PDF opent op pagina 150 (25 vermeldingen: tempel II, de monumentale tempels, het tempelterrein). Een rapport van 33 pagina's: 0,5 s.
 - **Online:** dezelfde routes in de Worker (samen met de Rijkscollectie).
 
@@ -722,11 +722,12 @@ AKB-rapporten met een DANS-DOI hebben een knop "open het rapport op de vindplek 
 
 Online draait de demo als Cloudflare Worker op `edv-demo.<subdomein>.workers.dev`, naar het voorbeeld van `C:\AI\elastic-rijkscollectie`. De Worker draait vóór de statische bestanden (`run_worker_first`):
 
-- **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging; `/logout` meldt af. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
+- **Inlog voor de hele site**: eigen inlogpagina (`/login`), ondertekend sessiecookie (7 dagen, `HttpOnly`, `SameSite=Lax`, online `__Host-`), 1 s vertraging bij een foute poging en hoogstens 10 pogingen per minuut per adres en 60 in totaal (daarna 429); `/logout` meldt af. Na het inloggen gaat de bezoeker alleen naar een pad op de site zelf. Zonder inlog: `/api/...` geeft 401, de rest gaat naar `/login`. Alleen `style.css` is vrij (voor de inlogpagina).
 - **Dezelfde proxyroutes als `server.mjs`**: `/api/rk` (Rijkscollectie, token als secret), `/api/dans/files`, `/api/dans/pdf/<id>`.
-- **`/api/plek` zonder inlog** (sinds 5 december): het overzicht van een monument, naam of punt als JSON, openbaar, alleen GET, met CORS open en zonder secrets (zie "Wat speelt er op deze plek"). Getest in `wrangler dev`: `/api/plek?rm=14948` geeft 200 zonder inlog, `/api/rk` blijft 401, `/plek.js` gaat naar de inlog.
+- **`/api/plek` zonder inlog** (sinds 5 december): het overzicht van een monument, naam of punt als JSON, openbaar, alleen GET, met CORS open en zonder secrets (zie "Wat speelt er op deze plek"). Hoogstens 30 aanvragen per minuut per adres (daarna 429) en 30 s voor alle bronaanroepen van één aanvraag samen. Getest in `wrangler dev`: `/api/plek?rm=14948` geeft 200 zonder inlog, `/api/rk` blijft 401, `/plek.js` gaat naar de inlog.
 - **Online gezet op 5 december**: `npx wrangler deploy` meldt `edv-demo`, 24 bestanden; `/` gaat naar de inlog, `/ogc` en `/api/plek` antwoorden zonder inlog. De waarschuwing over Preview URLs hoort erbij: die staan bewust uit.
 - **De OGC-API zonder inlog** (sinds 5 december): `/ogc` en alles eronder is openbaar, alleen GET, met CORS open en zonder secrets (zie "Downloads en OGC-API"). Getest in `wrangler dev`: `/ogc` geeft 200, `/`, `/app.js` en `/ogc.js` gaan naar de inlog, `/api/rk` geeft 401.
+- **Verzoeklimieten** (sinds 8 december): drie Rate Limiting-bindings van Cloudflare in `wrangler.jsonc` (`ratelimits`: `LOGIN_PER_ADRES`, `LOGIN_TOTAAL`, `PLEK_PER_ADRES`), per minuut en per locatie van Cloudflare. Ze komen mee met `npx wrangler deploy`; er hoeft niets in het dashboard. Ontbreekt een binding, dan telt de Worker zelf in het geheugen (`LIMIETEN` in `worker.js`; houd de aantallen gelijk). Het `namespace_id` is een eigen getal per teller, uniek binnen het account. Getest in `wrangler dev`: twaalf foute inlogpogingen tegelijk geven tien keer 401 en twee keer 429; de 31e aanvraag van `/api/plek` binnen een minuut geeft 429.
 - **Statische bestanden**: deze map, zonder wat in `.assetsignore` staat (`server.mjs`, `worker/`, `wrangler.jsonc`, `README.md`, ...). Getest: die geven ook na inlog 404.
 - **Headers**: Content-Security-Policy met alleen de diensten die de demo aanroept (unpkg en cdnjs voor Leaflet en pdf.js, PDOK, memorix, Allmaps, de GeoServer, de LDV-API, de OGC API en de Locatieserver van PDOK, de handle-dienst `hdl.handle.net`, en voor de datacontrole de GitHub-API en het NDE Datasetregister); voor de PDF-route alleen `frame-ancestors 'self'`, anders kan het venster de PDF niet tonen. `noindex`, `no-store`.
 - **Secrets**: `AUTH_USER`, `AUTH_PASS`, `TRIPLY_TOKEN`. Zonder secrets geeft de Worker 503 op alles (dicht, niet open).

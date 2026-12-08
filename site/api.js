@@ -13,6 +13,7 @@ export const clearLog = () => { log.length = 0; listeners.forEach(fn => fn(log))
 const notify = () => listeners.forEach(fn => fn(log));
 // Op de server (de API /api/plek) krijgt elke aanroep van buiten een eigen logboek, zodat gelijktijdige aanroepen niet
 // door elkaar lopen en er niets blijft hangen. logbron() geeft dat logboek (een lijst), of niets: dan het paneel.
+// Heeft het logboek een signaal (een AbortSignal: het tijdsbudget van de aanvraag), dan breekt dat ook elke aanroep af.
 let logbron = null;
 export const zetLogbron = fn => { logbron = fn; };
 
@@ -38,12 +39,13 @@ export async function call(opts) {
   // Time-out: standaard 45 s (de Elastic-services van Triply stoppen zelf na 58 s), korter waar gevraagd.
   const ctrl = new AbortController();
   const klok = setTimeout(() => ctrl.abort(), opts.timeout ?? 45000);
-  const init = { method: entry.method, headers: {}, signal: ctrl.signal };
+  const eigen = logbron?.();
+  const budget = eigen?.signaal;
+  const init = { method: entry.method, headers: {}, signal: budget ? AbortSignal.any([ctrl.signal, budget]) : ctrl.signal };
   if (opts.json) { entry.body = JSON.stringify(opts.json); entry.contentType = 'application/json'; init.body = entry.body; }
   if (opts.form) { entry.form = opts.form; entry.contentType = 'application/x-www-form-urlencoded'; init.body = new URLSearchParams(opts.form); }
   if (entry.contentType) init.headers['Content-Type'] = entry.contentType;
   if (opts.accept) init.headers.Accept = opts.accept;
-  const eigen = logbron?.();
   if (eigen) eigen.push(entry); else { log.unshift(entry); notify(); }
   try {
     const res = await fetch(opts.url, init);
@@ -68,8 +70,9 @@ export async function call(opts) {
     return data;
   } catch (err) {
     if (entry.ms == null) entry.ms = Math.round(performance.now() - entry.start);
-    if (entry.status === '…') entry.status = err.name === 'AbortError' ? 'time-out' : 'fout';
-    entry.fout = err.name === 'AbortError' ? `geen antwoord binnen ${Math.round((opts.timeout ?? 45000) / 1000)} s` : String(err.message ?? err);
+    const afgebroken = err.name === 'AbortError' || err.name === 'TimeoutError';
+    if (entry.status === '…') entry.status = afgebroken ? 'time-out' : 'fout';
+    entry.fout = afgebroken && budget?.aborted ? 'afgebroken: het tijdsbudget van de aanvraag is op' : afgebroken ? `geen antwoord binnen ${Math.round((opts.timeout ?? 45000) / 1000)} s` : String(err.message ?? err);
     notify();
     throw new Error(entry.fout);
   } finally { clearTimeout(klok); }

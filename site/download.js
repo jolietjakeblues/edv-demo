@@ -3,7 +3,11 @@
 // GeoPackage kan niet vanuit de browser; QGIS en ArcGIS openen GeoJSON direct en slaan het op als GeoPackage.
 import { LDV } from './api.js';
 
-const cel = v => { const s = v == null ? '' : Array.isArray(v) ? v.join(' | ') : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+// Een cel die Excel of LibreOffice als formule zou lezen (begint met = + - @, een tab of een regeleinde) krijgt een
+// apostrof ervoor: dan blijft het tekst. Een gewoon getal (-12,5 of +31) blijft zoals het is.
+const GETAL = /^[+-]?(\d+([.,]\d+)?|[.,]\d+)(e[+-]?\d+)?$/i;
+const geenFormule = s => (s.length > 1 && /^[=+\-@\t\r\n]/.test(s) && !GETAL.test(s) ? `'${s}` : s); // een los streepje is geen formule
+const cel = v => { const s = geenFormule(v == null ? '' : Array.isArray(v) ? v.join(' | ') : String(v)); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 // rijen: objecten; kolommen: de sleutels in volgorde (standaard: alle sleutels, in volgorde van eerste voorkomen).
 export function csv(rijen, kolommen = [...new Set(rijen.flatMap(r => Object.keys(r)))]) {
   return `﻿${[kolommen, ...rijen.map(r => kolommen.map(k => r[k]))].map(r => r.map(cel).join(',')).join('\r\n')}\r\n`;
@@ -66,8 +70,14 @@ async function opnieuw(e, accept) {
 export function downloadsVoor(e) {
   const naam = `${e.bron}`;
   if (e.soort === 'SPARQL' && e.form?.query) {
-    // De SPARQL-dienst van de LDV geeft zelf CSV: alleen de Accept-kop verandert.
-    return [['download als CSV', async () => { const t = await (await opnieuw(e, 'text/csv')).text(); bewaar(bestandsnaam(naam, 'csv'), `﻿${t}`, 'text/csv;charset=utf-8'); return `${Math.max(0, t.trim().split('\n').length - 1).toLocaleString('nl-NL')} rijen`; }]];
+    // De SPARQL-dienst van de LDV geeft zelf ook CSV (Accept: text/csv), maar dat bestand zou ongezien naar de gebruiker
+    // gaan. Daarom hier het JSON-antwoord, door dezelfde csv() als de andere downloads (zie geenFormule).
+    return [['download als CSV', async () => {
+      const d = await (await opnieuw(e, 'application/sparql-results+json')).json();
+      const rijen = (d.results?.bindings ?? []).map(b => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.value])));
+      bewaar(bestandsnaam(naam, 'csv'), csv(rijen, d.head?.vars), 'text/csv;charset=utf-8');
+      return `${rijen.length.toLocaleString('nl-NL')} rijen`;
+    }]];
   }
   if (e.soort === 'Elastic' && e.body && (e.url.startsWith(LDV) || e.url.startsWith('/'))) {
     // Elastic geeft JSON; de treffers worden een tabel met één kolom per veld (veldnaam zonder de IRI ervoor).

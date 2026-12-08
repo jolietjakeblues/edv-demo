@@ -7,9 +7,13 @@ stuurgroep van 17 december 2026. Elke versie heeft een tag `v<nummer>` in git. D
 7 december met terugwerkende kracht gezet, op de laatste commit van die dag. Het nummer van de versie die draait, staat
 in `site/versie.js` en is te zien in de kopregel van de pagina, op `/ogc` en in het antwoord van `/api/plek`.
 
-De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieuw, Veranderd, Hersteld.
+De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieuw, Veranderd, Hersteld, Beveiliging.
 
 ## [Nog niet uitgebracht]
+
+## [0.7.0] - 2026-12-08
+
+De datadictionary, de vondsten bij een onderzoek, en de punten uit een beveiligingsreview hersteld.
 
 ### Nieuw
 
@@ -43,6 +47,33 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 - Documentatie en hulptekst: de handles van de rijksmonumenten bestaan en verwijzen naar het monumentenregister
   (nagemeten op 7 december bij 200 rijksmonumenten). In 0.4.0 stond dat ze nog niet waren aangemaakt. Aan de werking
   is niets veranderd: het overzicht toonde al waar een bestaande handle heen gaat.
+- **Download als CSV uit het paneel API-verkeer, bij een SPARQL-vraag**: de pagina vraagt het antwoord als JSON en
+  maakt er zelf de CSV van, net als bij de andere downloads. Eerder ging de CSV van de SPARQL-dienst ongezien door.
+  De kolommen en waarden zijn dezelfde.
+
+### Beveiliging
+
+Zes punten uit een beveiligingsreview van 8 december. Aan wat de demo toont, verandert niets.
+
+- **Inloggen heeft een limiet**: hoogstens 10 pogingen per minuut per adres en 60 per minuut in totaal; daarna de
+  melding "Te veel inlogpogingen" (HTTP 429). De vertraging van 1 s bij een foute poging gold per verzoek en hield
+  gelijktijdige pogingen niet tegen. De tellers zijn Rate Limiting-bindings van Cloudflare (`ratelimits` in
+  `wrangler.jsonc`); ontbreekt een binding, dan telt de Worker zelf.
+- **`/api/plek` heeft een limiet en een tijdsbudget**: hoogstens 30 aanvragen per minuut per adres (daarna 429), en
+  alle bronaanroepen van één aanvraag krijgen samen 30 s. Daarna breekt de Worker af wat nog loopt en komt het
+  antwoord met wat er is; de afgebroken stappen staan erin als fout. Een foutantwoord wordt niet meer bewaard
+  (`Cache-Control: no-store`; eerder kreeg ook een fout `max-age=300`). `/ogc` heeft geen limiet gekregen: een GIS
+  haalt een laag in honderden pagina's op.
+- **Groottegrens tijdens het lezen**: `/api/rk` stopt met lezen zodra de 256 kB voorbij is (eerder werd het hele
+  verzoek ingelezen en daarna pas gemeten); het inlogformulier is begrensd op 4 kB.
+- **Doorsturen na het inloggen blijft op de site**: `next` met een tab, regeleinde of backslash erin wordt geweigerd,
+  en het pad wordt pas gebruikt nadat het is genormaliseerd. Eerder kwam `/<tab>/elders.nl` door de controle en las
+  de browser dat als een ander adres.
+- **CSV zonder formules**: een cel die Excel of LibreOffice als formule zou lezen (begint met `=`, `+`, `-`, `@`, een
+  tab of een regeleinde) krijgt een apostrof ervoor. Een gewoon getal (`-12,5`) en een los streepje blijven zoals ze
+  zijn. Geldt voor alle CSV-downloads van de pagina.
+- **pdf.js 4.10.38** in plaats van 3.11.174 (CVE-2024-4367, hersteld vanaf 4.2.67), met `isEvalSupported: false`.
+  pdf.js is vanaf versie 4 een ES-module; het zoeken in een rapport werkt hetzelfde.
 
 ## [0.6.0] - 2026-12-07
 
@@ -195,7 +226,8 @@ De eerste versie in deze repository.
 - De zoekprojecties voor de AKB, de bibliotheek en de beeldbank (`elastic/`) en de inventaris van de geodiensten
   (`geodiensten/`).
 
-[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.6.0...HEAD
+[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.3.0...v0.4.0

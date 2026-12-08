@@ -4,16 +4,14 @@
 // daarna opent de PDF-viewer van de browser op die pagina (#page=N). Er wordt niets opgeslagen.
 import { call } from './api.js';
 
-const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+// Versie 4.2.67 of nieuwer: daarin is CVE-2024-4367 hersteld (code uitvoeren via een lettertype in een PDF). Vanaf 4.0
+// is pdf.js een ES-module: laden met import(), niet met een script-element.
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/';
 let pdfjs = null;
 function laadPdfJs() {
-  pdfjs ??= new Promise((ok, nee) => {
-    const s = document.createElement('script');
-    s.src = `${PDFJS}pdf.min.js`;
-    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.js`; ok(window.pdfjsLib); };
-    s.onerror = () => { pdfjs = null; nee(new Error('pdf.js laadt niet')); };
-    document.head.append(s);
-  });
+  pdfjs ??= import(`${PDFJS}pdf.min.mjs`)
+    .then(lib => { lib.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`; return lib; })
+    .catch(() => { pdfjs = null; throw new Error('pdf.js laadt niet'); });
   return pdfjs;
 }
 
@@ -92,7 +90,7 @@ export async function openDans(doi, vraag, titel) {
       status.textContent = `Zoeken naar “${woorden.join('” of “')}” in ${b.naam}…`;
       const lib = await laadPdfJs();
       const t0 = performance.now();
-      const doc = await lib.getDocument({ url, rangeChunkSize: 262144, disableAutoFetch: true, disableStream: true }).promise;
+      const doc = await lib.getDocument({ url, rangeChunkSize: 262144, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
       // Alle pagina's tellen. De eerste vermelding staat vaak in een voorwoord of inhoudsopgave; de pagina met de meeste
       // vermeldingen is meestal de vindplek. Bij de eerste treffer opent de PDF al; na het tellen springt hij door.
       const telling = [];

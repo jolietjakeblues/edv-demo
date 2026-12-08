@@ -18,5 +18,13 @@
   },
   "secrets": {
     "required": ["AUTH_USER", "AUTH_PASS", "TRIPLY_TOKEN"]
-  }
+  },
+  // Verzoeklimieten per minuut (worker.js, binnenLimiet): inloggen per adres en in totaal, /api/plek per adres.
+  // namespace_id: een eigen getal per teller, uniek binnen het Cloudflare-account. Houd de aantallen gelijk aan
+  // LIMIETEN in worker.js (de eigen telling voor als een binding ontbreekt).
+  "ratelimits": [
+    { "name": "LOGIN_PER_ADRES", "namespace_id": "418001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LOGIN_TOTAAL", "namespace_id": "418002", "simple": { "limit": 60, "period": 60 } },
+    { "name": "PLEK_PER_ADRES", "namespace_id": "418003", "simple": { "limit": 30, "period": 60 } }
+  ]
 }

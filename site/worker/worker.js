@@ -18,6 +18,8 @@
 // Secrets (niet in een bestand): AUTH_USER, AUTH_PASS, TRIPLY_TOKEN. Zonder secrets blijft alles dicht (503).
 // Sessie: cookie "<verloopt-ms>.<HMAC-SHA256>", ondertekend met een sleutel afgeleid van AUTH_USER en AUTH_PASS;
 // een nieuw wachtwoord maakt alle sessies ongeldig. Foute inlog: 1 s vertraging.
+// Verzoeklimieten (bindings in wrangler.jsonc, "ratelimits"; zie binnenLimiet): inloggen hoogstens 10 keer per minuut
+// per adres en 60 keer per minuut in totaal; /api/plek hoogstens 30 keer per minuut per adres en 30 s per aanvraag.
 
 import { AsyncLocalStorage } from 'node:async_hooks'; // vraagt de vlag nodejs_als in wrangler.jsonc
 import { ogc } from '../ogc.js';
@@ -31,6 +33,8 @@ zetLogbron(() => logboek.getStore());
 const RK_URL = 'https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/rijkscollectie-rce/services/rijkscollectie-rce-elastic/_search';
 const DANS = 'https://archaeology.datastations.nl';
 const MAX_BODY = 256 * 1024;
+const MAX_LOGIN = 4 * 1024; // het inlogformulier: drie korte velden
+const PLEK_BUDGET = 30000; // ms voor alle bronaanroepen van één aanvraag van /api/plek samen
 const MAX_SIZE = 500;
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 dagen
 const PUBLIC_PATHS = new Set(['/style.css']);
@@ -63,9 +67,9 @@ function withHeaders(response, pathname) {
   const r = new Response(response.body, response);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v);
   // De OGC-API is openbaar: het antwoord mag kort bewaard worden (een GIS vraagt dezelfde pagina vaak twee keer).
-  if (isOgc(pathname)) { r.headers.set('Cache-Control', 'public, max-age=60'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
+  if (isOgc(pathname)) { r.headers.set('Cache-Control', r.ok ? 'public, max-age=60' : 'no-store'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
   // Het overzicht van een plek kost een stuk of twintig aanroepen van de LDV: vijf minuten bewaren is genoeg vers.
-  if (isPlek(pathname)) { r.headers.set('Cache-Control', 'public, max-age=300'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
+  if (isPlek(pathname)) { r.headers.set('Cache-Control', r.ok ? 'public, max-age=300' : 'no-store'); r.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'"); return r; }
   // De PDF wordt in de eigen pagina getoond (iframe): daar alleen frame-ancestors 'self', geen volledige CSP
   // (die zou de PDF-viewer van de browser kunnen blokkeren).
   r.headers.set('Content-Security-Policy', pathname.startsWith('/api/dans/pdf/') ? "frame-ancestors 'self'" : CSP);
@@ -75,6 +79,44 @@ function withHeaders(response, pathname) {
 async function same(a, b) {
   const [ha, hb] = await Promise.all([a, b].map(s => crypto.subtle.digest('SHA-256', enc.encode(s))));
   return crypto.subtle.timingSafeEqual(ha, hb);
+}
+
+// ---------- verzoeklimieten ----------
+// De tellers zijn Rate Limiting-bindings van Cloudflare (wrangler.jsonc, "ratelimits"): per sleutel, per minuut, per
+// locatie van Cloudflare. Ontbreekt een binding of antwoordt hij niet, dan telt de Worker zelf in het geheugen. Dat is
+// grover (elke instantie van de Worker telt apart), maar het aantal is nooit onbegrensd.
+// De getallen hieronder gelden voor die eigen telling; houd ze gelijk aan wrangler.jsonc.
+const LIMIETEN = { LOGIN_PER_ADRES: 10, LOGIN_TOTAAL: 60, PLEK_PER_ADRES: 30 }; // per 60 s
+const tellers = new Map();
+async function binnenLimiet(env, naam, sleutel) {
+  try { if (env[naam]?.limit) return (await env[naam].limit({ key: sleutel })).success; } catch { /* dan de eigen telling */ }
+  const nu = Date.now(), k = `${naam}\n${sleutel}`;
+  let t = tellers.get(k);
+  if (!t || nu - t.start >= 60000) {
+    if (tellers.size >= 5000) tellers.clear(); // het geheugen blijft klein, ook bij heel veel verschillende adressen
+    t = { start: nu, n: 0 }; tellers.set(k, t);
+  }
+  return ++t.n <= LIMIETEN[naam];
+}
+const adresVan = request => request.headers.get('CF-Connecting-IP') ?? 'onbekend';
+
+// De body van een verzoek als tekst, tot een grens in bytes. Stopt met lezen zodra de grens voorbij is: null.
+async function leesTekst(request, max) {
+  if (Number(request.headers.get('Content-Length')) > max) return null;
+  if (!request.body) return '';
+  const lezer = request.body.getReader(), delen = [];
+  let lengte = 0;
+  for (;;) {
+    const { done, value } = await lezer.read();
+    if (done) break;
+    lengte += value.byteLength;
+    if (lengte > max) { await lezer.cancel().catch(() => {}); return null; }
+    delen.push(value);
+  }
+  const alles = new Uint8Array(lengte);
+  let op = 0;
+  for (const d of delen) { alles.set(d, op); op += d.byteLength; }
+  return new TextDecoder().decode(alles);
 }
 
 // ---------- sessie ----------
@@ -97,9 +139,22 @@ async function hasSession(request, env, url) {
   if (!m || Number(m[1]) < Date.now()) return false;
   try { return await crypto.subtle.verify('HMAC', await sessionKey(env), fromB64url(m[2]), enc.encode(m[1])); } catch { return false; }
 }
-const safeNext = next => (typeof next === 'string' && /^\/(?![/\\])/.test(next) && !next.startsWith('/login') ? next : '/');
+// Waarheen na het inloggen: alleen een pad op deze site. De browser haalt tabs en regeleinden uit een adres en leest
+// een backslash als schuine streep ("/<tab>/elders.nl" wordt "//elders.nl", een ander adres). Daarom: geen
+// stuurtekens of backslashes, en het pad pas teruggeven nadat de URL-lezer het heeft genormaliseerd en het nog
+// steeds op deze site uitkomt.
+const LOKAAL = /^\/(?![/\\])/;
+function safeNext(next) {
+  if (typeof next !== 'string' || !LOKAAL.test(next) || /[\u0000-\u001f\u007f\\]/.test(next)) return '/';
+  let u;
+  try { u = new URL(next, 'https://deze.invalid'); } catch { return '/'; }
+  const pad = u.pathname + u.search + u.hash;
+  return u.origin === 'https://deze.invalid' && LOKAAL.test(pad) && !u.pathname.startsWith('/login') ? pad : '/';
+}
 
+// error: false, true (onjuiste gegevens) of 'vaak' (te veel pogingen).
 function loginPage(next, error) {
+  const melding = error === 'vaak' ? 'Te veel inlogpogingen. Wacht een minuut en probeer het opnieuw.' : 'Onjuiste gebruikersnaam of wachtwoord.';
   return new Response(`<!doctype html>
 <html lang="nl">
 <head>
@@ -114,7 +169,7 @@ function loginPage(next, error) {
     <h1>Inloggen</h1>
     <p>Deze demo is intern: hij gebruikt ook interne data van de Rijksdienst voor het Cultureel Erfgoed (de Rijkscollectie) en is alleen toegankelijk met een gebruikersnaam en wachtwoord.</p>
     <form method="post" action="/login">
-      ${error ? '<p class="foutmelding" role="alert">Onjuiste gebruikersnaam of wachtwoord.</p>' : ''}
+      ${error ? `<p class="foutmelding" role="alert">${melding}</p>` : ''}
       <input type="hidden" name="next" value="${esc(next)}">
       <label>Gebruikersnaam <input name="username" type="text" autocomplete="username" required autofocus></label>
       <label>Wachtwoord <input name="password" type="password" autocomplete="current-password" required></label>
@@ -122,14 +177,18 @@ function loginPage(next, error) {
     </form>
   </main>
 </body>
-</html>`, { status: error ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+</html>`, { status: error === 'vaak' ? 429 : error ? 401 : 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...(error === 'vaak' ? { 'Retry-After': '60' } : {}) } });
 }
 
 async function login(request, env, url) {
   const origin = request.headers.get('Origin');
   if (origin && origin !== url.origin) return new Response('Verboden.', { status: 403 });
-  let form;
-  try { form = await request.formData(); } catch { return loginPage('/', true); }
+  // Eerst tellen, dan pas lezen en vergelijken: elke poging telt, ook een goede, en parallel proberen helpt niet.
+  // Per adres eerst: wie zijn eigen limiet al voorbij is, verbruikt niets van het totaal.
+  if (!(await binnenLimiet(env, 'LOGIN_PER_ADRES', adresVan(request))) || !(await binnenLimiet(env, 'LOGIN_TOTAAL', 'alle'))) return loginPage('/', 'vaak');
+  const tekst = await leesTekst(request, MAX_LOGIN);
+  if (tekst == null) return new Response('Formulier te groot.', { status: 413 });
+  const form = new URLSearchParams(tekst); // het formulier hierboven: application/x-www-form-urlencoded
   const next = safeNext(form.get('next'));
   const [userOk, passOk] = await Promise.all([same(String(form.get('username') ?? ''), env.AUTH_USER), same(String(form.get('password') ?? ''), env.AUTH_PASS)]);
   if (userOk && passOk) return redirect(next, { 'Set-Cookie': await sessionCookie(env, url) });
@@ -140,8 +199,8 @@ async function login(request, env, url) {
 // ---------- proxyroutes ----------
 async function rijkscollectie(request, env) {
   if (request.method !== 'POST') return json(405, { error: 'alleen POST' }, { Allow: 'POST' });
-  const text = await request.text();
-  if (!text || text.length > MAX_BODY) return json(413, { error: 'zoekvraag te groot' });
+  const text = await leesTekst(request, MAX_BODY);
+  if (text == null) return json(413, { error: 'zoekvraag te groot' });
   let body;
   try { body = JSON.parse(text); } catch { return json(400, { error: 'geen geldige JSON' }); }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return json(400, { error: 'verwacht een zoekvraag (object)' });
@@ -198,13 +257,25 @@ async function ogcApi(request, url, env) {
 // Openbaar en zonder inlog, net als /ogc: alleen lezen, alleen openbare bronnen van de LDV, geen secrets. De
 // Rijkscollectie (intern, met token) doet daarom niet mee.
 const isPlek = pathname => pathname === '/api/plek';
-async function plek(request, url) {
+async function plek(request, url, env) {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Accept, Content-Type' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (!['GET', 'HEAD'].includes(request.method)) return json(405, { error: 'alleen GET' }, { Allow: 'GET, HEAD, OPTIONS', ...cors });
+  if (!(await binnenLimiet(env, 'PLEK_PER_ADRES', adresVan(request)))) return json(429, { fout: 'te veel aanvragen vanaf dit adres; probeer het over een minuut opnieuw' }, { 'Retry-After': '60', ...cors });
+  // Eén aanvraag doet een stuk of twintig bronaanroepen. Samen krijgen ze PLEK_BUDGET: daarna breekt call() (api.js) wat
+  // nog loopt af en begint er niets nieuws meer; het antwoord komt dan met wat er is, en de afgebroken stappen als fout.
+  // Gelijktijdig staan er per aanvraag hoogstens zes aanroepen open: dat is de grens van Cloudflare zelf.
   const log = [];
+  log.signaal = AbortSignal.timeout(PLEK_BUDGET);
   let a;
-  try { a = await logboek.run(log, () => plekApi(url, `${url.origin}/api/plek`, { log })); } catch (e) { return json(500, { fout: String(e.message ?? e) }, cors); }
+  try {
+    a = await Promise.race([
+      logboek.run(log, () => plekApi(url, `${url.origin}/api/plek`, { log })),
+      new Promise((_, nee) => setTimeout(() => nee(new Error('tijdsbudget')), PLEK_BUDGET + 5000)),
+    ]);
+  } catch (e) {
+    return e.message === 'tijdsbudget' ? json(504, { fout: `geen antwoord binnen ${Math.round(PLEK_BUDGET / 1000)} s` }, cors) : json(500, { fout: String(e.message ?? e) }, cors);
+  }
   return new Response(request.method === 'HEAD' ? null : a.body, { status: a.status, headers: { 'Content-Type': a.type, ...cors } });
 }
 
@@ -212,7 +283,7 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const { pathname } = url;
   if (isOgc(pathname)) return ogcApi(request, url, env);
-  if (isPlek(pathname)) return plek(request, url);
+  if (isPlek(pathname)) return plek(request, url, env);
   if (!env.AUTH_USER || !env.AUTH_PASS || !env.TRIPLY_TOKEN) return new Response('De demo is nog niet geconfigureerd (secrets ontbreken).', { status: 503 });
 
   if (pathname === '/login') {
