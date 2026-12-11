@@ -25,7 +25,6 @@ const BRONNEN = [
   ['rce/bibliotheek', 'Bibliotheek', 'boeken en artikelen'],
   ['akb/akb', 'Archeologische rapporten', 'AKB'],
   ['rce/monumenten-in-nederland', 'Monumenten in Nederland', 'de twaalf provinciedelen, per passage'],
-  ['rce/Muurschilderingen', 'Muurschilderingen', 'met de veldnamen uit de invoer'],
   ['archeozoologie/boneinfo', 'Dierresten', 'BoneInfo'],
   ['archeobotanie/radar', 'Plantenresten', 'RADAR'],
   ['rce/gemeentegeschiedenis', 'Gemeentegeschiedenis', 'gemeenten en grenzen vanaf 1812'],

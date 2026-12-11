@@ -17,9 +17,9 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
 - **Zoeken op adres** (sinds 7 december): een straat met een huisnummer geeft het rijksmonument op dat adres, of anders
   alles rond dat adres. Het adres komt van de Locatieserver van PDOK; het monument wordt gevonden via het
   BAG-verblijfsobject, dat ook in de kennisregistratie staat.
-- **Zoeken in negen bronnen tegelijk**: de kennisregistratie (`rce/cho`), Monumenten in Nederland, de archeologische
-  rapporten (AKB), de bibliotheek, BoneInfo (dierresten), RADAR (plantenresten), de Rijkscollectie, de beeldbank en de
-  muurschilderingen. Een getal is een rijksmonumentnummer. "gemeente Overbetuwe" zoekt ook onder de namen van vóór de
+- **Zoeken in acht bronnen tegelijk**: de kennisregistratie (`rce/cho`), Monumenten in Nederland, de archeologische
+  rapporten (AKB), de bibliotheek, BoneInfo (dierresten), RADAR (plantenresten), de Rijkscollectie en de beeldbank.
+  (De muurschilderingen zijn op 10 december uitgezet: de dataset mist door fouten aan de bronkant meer dan 5%.) Een getal is een rijksmonumentnummer. "gemeente Overbetuwe" zoekt ook onder de namen van vóór de
   herindeling.
 - **Eén overzicht per monument of plek**:
   - de kaart, met wat er binnen 250 m ligt: rijksmonumenten, archeologisch onderzoek, vondsten;
@@ -113,7 +113,7 @@ De erfgoeddata komt uit de LDV van de RCE (<https://linkeddata.cultureelerfgoed.
 - `akb/akb`
 - `rce/monumenten-in-nederland`
 - `rce/gemeentegeschiedenis`
-- `rce/Muurschilderingen`
+- `rce/Muurschilderingen` (uitgezet op 10 december)
 - `rce/diff-cho`
 - `archeozoologie/boneinfo-elastic`
 - `archeobotanie/radar-elastic`

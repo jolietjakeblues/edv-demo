@@ -11,6 +11,39 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
+Na het doorlopen van de demo met Ruben Schalk op 10 december.
+
+### Nieuw
+
+- **Toon meer** in elke zoekkolom: een kolom toont eerst zes treffers; onderaan staat de knop "Toon de volgende 10",
+  met ernaast hoeveel van het totaal er staan. De nieuwe treffers komen onder de vorige, op de kaart en in de
+  download (CSV, GeoJSON). Het werkt voor elke zoekweg (op woorden in trappen, op nummer, in een gebied, "gemeente …"),
+  omdat de knop dezelfde vraag herhaalt vanaf de volgende treffer (`from`): `elastic` in `site/api.js` onthoudt bij
+  elk antwoord de vraag (`vraagVan`). De grens is die van de zoekdienst: de eerste 10.000 treffers van een vraag.
+  Aanleiding: je zag maar een deel van de treffers en kon niet verder.
+- **Toon wat erin ligt** (van onderzoek tot vondst): bij een onderzoeksgebied, archeologisch terrein of vondstlocatie
+  waar iets in ligt, staat een link naar de doorzoeker (de zoekdemo op Erfgoed-ceo), die alles erin toont op alle
+  niveaus: vondstlocaties, complexen, grondsporen en vondsten. Op vier plekken: in het blok "In de buurt" (een lijst
+  "Van onderzoek tot vondst" met de zes objecten die het meest bevatten), in de popup op de kaart, bij een treffer in
+  de zoekkolom Kennisregistratie en op het scherm van een vondstlocatie. De link staat er alleen als het object iets
+  bevat (`bevatObject` in de zoekprojectie). Bij de kerk van Elst: 20 objecten met inhoud binnen 250 m. Aanleiding:
+  in de oude demo is makkelijker te zien wat er op één plek is.
+
+### Veranderd
+
+- **Muurschilderingen uitgezet.** De dataset `rce/Muurschilderingen` mist door fouten aan de bronkant meer dan 5% van
+  de schilderingen. Weg zijn: de zoekkolom (zoeken gaat nu naar acht bronnen), het blok op het overzicht van een
+  monument, de telling op "Hoeveel zit er in de bronnen?", de regels op Datacontrole → Diensten (pipeline, dataset en
+  SPARQL-ingang), de knop in de Datadictionary en de regel in de Hulp. `site/muur.js` en `site/velden-muur.json` staan
+  er nog; terugzetten gaat met de import en `BRONNEN.push(BRON_MUUR)` in `site/bronnen.js` en het blok en de telling
+  uit `site/app.js` van v0.7.0. In de Datadictionary is de dataset nog op te vragen door de naam in te typen.
+- **Alle kaartlagen van de RCE op dit punt**: de uitkomst staat onder een vouw. Open staan alleen de telling per groep
+  en de regel met het totaal; de lijst klap je uit. De lagen die al in het blok "Kaartlagen op dit punt" staan, komen
+  niet nog een keer in de lijst (bij Elst: 54 lagen in de lijst, 27 staan er al). Boven de knop staat wat het blok
+  doet.
+- **Van CEO naar één document**: een zin erbij dat ook de relaties tussen erfgoedobjecten doorzoekbaar zijn (complex,
+  onderzoeksgebied, wat er in een terrein ligt), omdat ze als veld in het document staan.
+
 ## [0.7.0] - 2026-12-08
 
 De datadictionary, de vondsten bij een onderzoek, en de punten uit een beveiligingsreview hersteld.

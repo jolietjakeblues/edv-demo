@@ -1,4 +1,3 @@
-import { BRON_MUUR } from './muur.js';
 import { HANDLE, verwijzingen, verwijsLinks } from './verwijzingen.js';
 // De Elastic-services in de LDV die de demo tegelijk doorzoekt, met per bron hoe een treffer eruitziet.
 // Veldnamen zijn property-IRI's met een spatie in plaats van elke punt (zo maakt TriplyDB ze).
@@ -7,8 +6,8 @@ const ns = def => `https://linkeddata cultureelerfgoed nl/def/${def}#`;
 const list = v => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const get = (src, veld) => list(src[veld]);
 const eerste = (src, veld) => get(src, veld)[0];
-// Een record tonen in de browser van de LDV. De IRI's van AKB, BoneInfo en RADAR geven op de site 404: het eerste
-// padsegment is ook een accountnaam, dus de webserver stuurt ze niet door naar de redirect-API (zie README).
+// Een record tonen in de browser van de LDV. Tot 8 december 2026 gaven de IRI's van AKB, BoneInfo en RADAR zelf een
+// 404 (zie README); sindsdien verwijzen ze door naar ditzelfde adres. De link is daarom niet gewijzigd.
 const ldv = (dataset, iri) => `https://linkeddata.cultureelerfgoed.nl/${dataset}/browser?resource=${encodeURIComponent(iri)}`;
 const kort = (s, n = 160) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -189,8 +188,9 @@ BRONNEN.push({
   },
 });
 
-// Muurschilderingen: geen Elastic-service, de pagina zoekt met SPARQL (muur.js).
-BRONNEN.push(BRON_MUUR);
+// Muurschilderingen (muur.js, SPARQL op rce/Muurschilderingen): uitgezet op 10 december 2026. De dataset mist door
+// fouten aan de bronkant meer dan 5% van de schilderingen. muur.js staat er nog. Terugzetten als de bron hersteld is:
+// hier de import en BRONNEN.push(BRON_MUUR); het blok op het overzicht en de telling staan in app.js van v0.7.0.
 
 // Bronnen die nog niet als zoekbron draaien: ze staan wel op het scherm, met de reden. Nu geen.
 export const NOG_NIET = [];

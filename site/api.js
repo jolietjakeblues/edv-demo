@@ -79,10 +79,14 @@ export async function call(opts) {
 }
 
 // Elastic-service in de LDV: POST {dataset}/services/{service}/_search
+// Bij elk antwoord onthoudt de pagina welke vraag het gaf (vraagVan): zo kan een zoekkolom dezelfde vraag herhalen
+// vanaf de volgende treffer ("Toon meer"), welke zoekweg die vraag ook maakte.
+const vragen = new WeakMap();
+export const vraagVan = antwoord => vragen.get(antwoord);
 export const elastic = (bron, pad, body, extra = {}) => call({
   // Een pad dat met / begint, is een proxyroute van de eigen server (de Rijkscollectie: /api/rk).
   bron, soort: 'Elastic', url: pad.startsWith('/') ? pad : `${LDV}/${pad}/_search`, json: body, tel: d => d.hits?.total?.value ?? d.hits?.hits?.length, ...extra,
-});
+}).then(d => { if (d && typeof d === 'object') vragen.set(d, { pad, body }); return d; });
 
 // SPARQL op de Speedy-ingang van een LDV-dataset (of een andere service-URL)
 export const sparql = (bron, dataset, query, extra = {}) => call({

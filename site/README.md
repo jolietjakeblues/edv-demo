@@ -10,7 +10,7 @@ Starten (lokaal): `node C:\AI\demo\site\server.mjs` en open http://127.0.0.1:418
 
 | Scherm | Adres | Wat het aanroept |
 |---|---|---|
-| Zoeken | `#zoek=tempels Elst`, `#zoek=Grote Molenstraat 2 Elst` | een adres: de Locatieserver van PDOK en het BAG-verblijfsobject in Erfgoed-ceo (zie "Zoeken op adres"); verder negen bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank, en de muurschilderingen via SPARQL): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
+| Zoeken | `#zoek=tempels Elst`, `#zoek=Grote Molenstraat 2 Elst` | een adres: de Locatieserver van PDOK en het BAG-verblijfsobject in Erfgoed-ceo (zie "Zoeken op adres"); verder acht bronnen tegelijk (acht Elastic-services, waaronder sinds 2 december de beeldbank; de muurschilderingen via SPARQL zijn op 10 december uitgezet): Erfgoed-ceo, Monumenten in Nederland, AKB, Bibliotheek, Boneinfo, Radar en de Rijkscollectie (via de proxy); treffers met geometrie op de kaart |
 | Object | `#rm=14948` | gemeente door de tijd (zie hieronder), register (SPARQL `rce/cho`, formeel standpunt), vaste verwijzingen (handle met controle bij de handle-dienst, monumentenregister, kennisbank), het complex waar het monument bij hoort (Erfgoed-ceo), beeldbank (SPARQL `rce/afbeeldingen`), bibliotheek en Monumenten in Nederland (Elastic, op rijksmonumentnummer), in de buurt (Elastic `geo_shape`, ± 250 m), 27 gekozen kaartlagen (WFS met punt-in-vlak), minuutplan-keten (WFS → `rce/afbeeldingen`), van CEO naar één document (SPARQL `rce/cho` naast Erfgoed-ceo en Erfgoed-sdo-nl5), en op verzoek alle 497 kaartlagen |
 | Plek | `#plek=51.98298,5.33735`, of met een adres als kop: `#plek=<breedte>,<lengte>,<adres>` | alles rond een punt zonder eigen object: gemeente door de tijd, beschermd gebied, in de buurt (ook op de kaart: rijksmonumenten, archeologie, vondsten), kaartlagen, oude kaarten; geopend vanuit een treffer met alleen een ligging, of met een klik op de kaart |
 | API | `#api` | de data zonder de pagina: het eigen OGC-adres (`/ogc`, zie "Downloads en OGC-API"), de lagen met hun aantallen, voorbeelden, de API `/api/plek` met een proef (zie "Wat speelt er op deze plek"), en waar de downloadknoppen staan |
@@ -61,7 +61,7 @@ Aanleiding: zes menuknoppen (Zoeken, Object, Dossier, Voorbeelden, Schaal, Hulp)
 - **Kaart: één laag tegelijk.** De landschapsschuif en een oude kaart sluiten elkaar uit (twee kaarten over elkaar leest niemand). De zeekaarten van de GeoServer verschijnen alleen in hun eigen gebied; een egaal proefbeeld telt niet als kaart.
 - **Zoeken op naam in het overzicht** eist de plaats of gemeente van het object, en alleen in het plaatsveld van de bron ("Elst" is ook een achternaam; een "Grote Kerk" zonder ligging kan overal staan).
 - **Een getal is een nummer.** Bestaat de zoekvraag alleen uit cijfers, dan zoekt elke bron precies in zijn nummervelden (`nummers` in `bronnen.js`: rijksmonumentnummer; bij de AKB ook zaaknummer, AKB-nummer, onderzoeksmelding- en Archisnummer; bij de bibliotheek ook het catalogusnummer; bij BoneInfo en RADAR het waarnemingsnummer), niet in adressen of teksten. "1234" gaf eerst 59 objecten met huisnummer of perceel 1234; nu alleen rijksmonument 1234 (Amsterdam). Boven de kolommen staat dat het als nummer is gelezen, met een knop naar het overzicht van dat rijksmonument en een link om toch als tekst te zoeken (`"1234"`).
-- **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. Tot dan linkt de pagina naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`).
+- **Dode links hersteld (te regelen in het LDV-beheer):** de IRI's van AKB (`…/akb/id/<nummer>`), BoneInfo (`…/archeozoologie/id/…`) en RADAR (`…/archeobotanie/id/…`) geven op de site een 404 ("Dataset 'id' does not exist"). Nagemeten op 2 december: voor AKB bestaat de doorverwijsregel wél (`…/akb/id/` → `akb/akb`) en de redirect-API volgt hem (`/redirect?iri=…` geeft 302 naar de browser van `akb/akb`). Maar de webserver stuurt het adres niet door naar die API: `akb` is ook de naam van een account, dus `/akb/id/…` wordt gelezen als account `akb`, dataset `id`. Bij `cho-kennis` gaat het goed omdat er geen account met die naam is. Voor BoneInfo en RADAR bestaat er geen regel, en ook daar is het eerste padsegment een accountnaam (`archeozoologie`, `archeobotanie`). Nodig: op de webserver de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` doorsturen naar de redirect-API, en twee regels toevoegen (naar `archeozoologie/boneinfo` en `archeobotanie/radar`). Ook de IRI's van de Rijkscollectie (`…/rce/rijkscollectie-rce/id/…`) geven 404 zonder inlog. **Hersteld door Triply op 8 december** (melding 3640): alleen de paden `/akb/id/`, `/archeozoologie/id/` en `/archeobotanie/id/` gaan nu naar de redirect-API. Nagemeten: de IRI's van alle drie geven 200 (in de browser de pagina van het record, met `Accept: text/turtle` de beschrijving), en de datasetpagina's zelf ook. De pagina linkt nog rechtstreeks naar de browser van de dataset (`…/akb/akb/browser?resource=<IRI>`); dat is hetzelfde adres als waar de IRI nu naartoe verwijst.
 - Kwaliteitscontrole (lijst `front-end-kwaliteitscontrole-nl.md`), hersteld: favicon en meta description toegevoegd, een `h1` op elk scherm, zichtbare focus, onbekend pad geeft 404 (was 500), geen `console.log`. Niet van toepassing voor een interne demo achter een inlog: sitemap, canonical, social preview (de pagina staat op `noindex`). Nog niet gedaan: testen op telefoon en tablet, en volledig met het toetsenbord.
 
 ## Vragen aan de kennisgraaf (`vragen.js`, `#sparql`, 7 december)
@@ -649,7 +649,35 @@ Gemeten bij `#plek=51.81669,4.67022` (Dordrecht, binnenstad): 476 rijksmonumente
 juridische status rijksmonument, grijs op de kaart), 93 onderzoeksgebieden, 21
 rapporten, 5 dierresten, 9 plantenresten en 2 gezichten op de kaart.
 
-## Muurschilderingen (`muur.js`, 2 december)
+## Toon meer in een zoekkolom (`zoekBron` in `app.js`, `vraagVan` in `api.js`, 10 december)
+
+Een kolom toont eerst zes treffers. Onderaan staat "Toon de volgende 10" (`MEER`), met hoeveel van het totaal er staan.
+`elastic` onthoudt bij elk antwoord de vraag die het gaf (een WeakMap, op te vragen met `vraagVan`); de knop stuurt
+dezelfde vraag opnieuw met `from` en `size`. Daardoor werkt het voor elke zoekweg zonder dat `zoek.js` of `gebied.js`
+iets van bladeren weet: de trap die treffers gaf, zoeken op nummer, in de buurt van een monument, in een gebied. De
+nieuwe treffers gaan door dezelfde functie als de eerste zes (`toon`): kaartje, kaart, download, en bij de AKB het
+samenvoegen van dubbele rapporten over de pagina's heen. Grens: `from + size` hoogstens 10.000 (`MAX_VENSTER`), de
+grens van de zoekdienst. Getest op 10 december: tempels Elst (Bibliotheek 6 → 15, AKB 6 → 14), Maastricht
+(Kennisregistratie, Rijkscollectie via de proxy, Beeldbank, Dierresten) en stadsgezicht Dordrecht (zoeken in een
+gebied), steeds zonder dubbele treffers.
+
+## Toon wat erin ligt (`erin` en `erinLink` in `app.js`, 10 december)
+
+Bij een onderzoeksgebied, archeologisch terrein of vondstlocatie waar iets in ligt (`ceo-elastic:bevatObject` is
+gevuld) staat een link naar de doorzoeker, de zoekdemo op Erfgoed-ceo (`C:\AI\elastic-ceo`):
+`…/?binnen=in:<soort>:<nummer>`, met als nummer het getal in de URI (gelijk aan `cultuurhistorischObjectnummer`). De
+doorzoeker toont dan alles erin, op alle niveaus (`ligtInObject` en `onderzoeksgebied`). De link staat in het blok
+"In de buurt" (lijst "Van onderzoek tot vondst", de zes objecten die het meest bevatten), in de popup op de kaart, bij
+een treffer in de zoekkolom Kennisregistratie en op het scherm van een vondstlocatie. Niet bij rijksmonumenten: de
+doorzoeker zoekt die op rijksmonumentnummer en de demo heeft daar het eigen overzicht voor. Gemeten op 10 december bij
+de kerk van Elst: 20 objecten met inhoud binnen 250 m; onderzoeksgebied 10369529 geeft in de doorzoeker 3
+vondstlocaties en 4 vondsten.
+
+## Muurschilderingen (`muur.js`, 2 december; uitgezet op 10 december)
+
+**Uitgezet op 10 december 2026**: de dataset mist door fouten aan de bronkant meer dan 5% van de schilderingen. De
+zoekkolom, het blok op het overzicht, de telling en de regels op Datacontrole zijn weg; `muur.js` en
+`velden-muur.json` staan er nog (terugzetten: zie de CHANGELOG). Wat hieronder staat, beschrijft hoe het werkte.
 
 De dataset `rce/Muurschilderingen` (muurschilderingendatabase.nl als linked data: 2.868 schilderingen in 659 gebouwen,
 waarvan 583 met een rijksmonumentnummer) heeft geen Elastic-service. De pagina vraagt hem live met SPARQL (Speedy):
@@ -894,6 +922,8 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 - "tempels Elst": kennisregistratie 6 (Grote Kerk bovenaan), Monumenten in Nederland 2, AKB 14, bibliotheek 15, dierresten 5, plantenresten 1.
 - Objectscherm: 64 beelden, 2 bibliotheekrecords, 1 passage in Monumenten in Nederland, 61 treffers in de buurt, 27 van 27 gekozen kaartlagen met een waarde, minuutplan MIN05055I02 met beeld.
 - Alle kaartlagen: 489 bevraagd in ongeveer 45 s (6 tegelijk), 70 met iets op het punt, 1 fout (een Saba-laag), 8 afgeschermd.
+  Sinds 10 december staat de lijst onder een vouw, zonder de 27 lagen die al in "Kaartlagen op dit punt" staan; open
+  staat alleen de telling per groep (bij Elst op 10 december: 54 in de lijst, 27 al erboven, 68 s).
 
 ## Bekende punten
 
