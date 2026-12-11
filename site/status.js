@@ -85,7 +85,6 @@ const PIPELINES = [
   ['cultureelerfgoed/cho-diff-monitor', 'weekly.yml', 'CHO Diff Monitor, weekoverzicht', 7, 'weekmail met de verschillen'],
   ['cultureelerfgoed/rce-thesauri-backup', 'ldv-cho-count.yml', 'Dagelijkse triple-telling LDV CHO', 1, ''],
   ['cultureelerfgoed/datacatalog-etl', 'push_latest_datacatalog.yml', 'Datacatalogus, dagelijkse ETL', 1, 'rce/datacatalog, de bron voor het NDE Datasetregister'],
-  ['cultureelerfgoed/muurschilderingendatabase-etl', 'muurschilderingendatabase-etl.yml', 'Muurschilderingen, wekelijkse ETL', 7, 'rce/Muurschilderingen'],
   ['cultureelerfgoed/thesauri-poolparty-ldv', 'deploy.yml', 'Thesauri van PoolParty naar de LDV', 1, 'CHT, ABR en andere thesauri'],
   ['cultureelerfgoed/workflow-rijksmonumenten-sdo-termennetwerk', 'schemaorg-pipeline.yml', 'Rijksmonumenten in schema.org', 1, 'rce/Rijksmonumenten-sdo, voor het Termennetwerk'],
   // Geen ritme (null): draait alleen met de hand, dus alleen de uitkomst van de laatste run telt.
@@ -114,7 +113,7 @@ const DATASETS = [
   ['akb/akb', 'Archeologische rapporten (AKB)'], ['rce/gemeentegeschiedenis', 'Gemeentegeschiedenis'],
   ['rce/monumenten-in-nederland', 'Monumenten in Nederland'], ['rce/bibliotheek-elastic', 'Zoekprojectie bibliotheek'],
   ['akb/akb-elastic', 'Zoekprojectie AKB'], ['rce/afbeeldingen-elastic', 'Zoekprojectie beeldbank'],
-  ['rce/Muurschilderingen', 'Muurschilderingen', 8], ['rce/datacatalog', 'Datacatalogus', 3],
+  ['rce/datacatalog', 'Datacatalogus', 3],
   ['rce/Rijksmonumenten-sdo', 'Rijksmonumenten in schema.org', 3], ['rce/diff-cho', 'CHO Diff Monitor (dagtellingen)', 2],
 ];
 
@@ -122,7 +121,7 @@ export async function toonStatus(scherm) {
   const k = kop('Diensten: werkt alles?', 'Elke dienst die de demo gebruikt, nu gemeten vanuit deze browser, en de pipelines die de data in de LDV vullen. Traag = meer dan 3 seconden.');
   scherm.replaceChildren(controleTabs('status'), k.node);
 
-  // Alleen de bronnen met een Elastic-service (de muurschilderingen gaan via SPARQL, zie hieronder).
+  // Alleen de bronnen met een Elastic-service.
   const elasticRegels = BRONNEN.filter(b => b.pad).map(b => b.pad.startsWith('/') ? [`${b.naam} (${b.dienst})`, `Elastic via de proxy ${b.pad} van deze server (interne dataset)`, async () => {
     // De services-API van een interne dataset is zonder token niet op te vragen; alleen de telling via de proxy.
     const [d, ms] = await tijd(() => elastic(`${b.naam}: telling`, b.pad, { size: 0, track_total_hits: true, query: b.filter ?? { match_all: {} } }));
@@ -148,7 +147,6 @@ export async function toonStatus(scherm) {
     ask('rce/cho', 'Kennisregistratie (rce/cho)'), ask('rce/afbeeldingen', 'Beeldbank (rce/afbeeldingen)'),
     ask('rce/bibliotheek', 'Bibliotheek (rce/bibliotheek)'), ask('akb/akb', 'AKB (akb/akb)'),
     ask('rce/gemeentegeschiedenis', 'Gemeentegeschiedenis (Speedy)'),
-    ask('rce/Muurschilderingen', 'Muurschilderingen (rce/Muurschilderingen)'),
     ask('rce/gemeentegeschiedenis', 'Gemeentegeschiedenis (Virtuoso, voor punt-in-grens)', `${LDV}/rce/gemeentegeschiedenis/services/gemeentegeschiedenis/sparql`),
   ];
   const lat = 51.91986, lon = 5.84952, d = 0.0004;

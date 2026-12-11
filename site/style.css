@@ -391,3 +391,9 @@ button.knop.vol { background: var(--accent); color: #fff; }
 .sparql .uitkomst-vak .tegels { margin: 4px 0 12px; }
 table.uitkomst td.getal { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sparql .tabelvak { overflow-x: auto; }
+
+/* van onderzoek tot vondst: objecten waar iets in ligt, met de link naar de doorzoeker */
+.erin { margin-top: 10px; } .erin p { margin: 0 0 4px; }
+
+/* Toon meer: de volgende treffers van dezelfde zoekvraag, onderaan de kolom */
+.kolom p.meer { margin: 0; padding: 10px 12px 12px; border-top: 1px solid var(--lijn); }
