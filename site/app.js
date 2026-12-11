@@ -123,9 +123,29 @@ function onthoudObject(hash) {
 try { const h = sessionStorage.getItem(OBJECT_SLEUTEL); if (h) { $('nav-object').href = h; $('nav-object').hidden = false; } } catch { /* privémodus */ }
 
 const PDOK = 'https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png';
+// De luchtfoto van PDOK (Beeldmateriaal Nederland, de actuele opname in hoge resolutie, CC BY 4.0) als tweede
+// ondergrond. Een knop linksonder in elke kaart wisselt; de keuze geldt ook voor de volgende kaart.
+const PDOK_FOTO = 'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg';
+let metFoto = false;
+function ondergrond(map) {
+  const kaart = L.tileLayer(PDOK, { minZoom: 6, maxZoom: 19, attribution: 'Kaart: PDOK / Kadaster' });
+  const foto = L.tileLayer(PDOK_FOTO, { minZoom: 6, maxZoom: 19, attribution: 'Luchtfoto: Beeldmateriaal Nederland / PDOK (CC BY 4.0)' });
+  const knop = el('button', 'knop ondergrond');
+  knop.type = 'button';
+  const zet = () => {
+    map.removeLayer(metFoto ? kaart : foto);
+    (metFoto ? foto : kaart).addTo(map).bringToBack(); // onder de oude kaarten en de kaartlagen van de RCE
+    knop.textContent = metFoto ? 'Kaart' : 'Luchtfoto';
+    knop.title = metFoto ? 'Terug naar de kaart (BRT-achtergrondkaart, PDOK)' : 'Toon de luchtfoto als ondergrond (PDOK, Beeldmateriaal Nederland)';
+  };
+  knop.addEventListener('click', () => { metFoto = !metFoto; zet(); });
+  const Wissel = L.Control.extend({ onAdd() { L.DomEvent.disableClickPropagation(knop); return knop; } });
+  new Wissel({ position: 'bottomleft' }).addTo(map);
+  zet();
+}
 function maakKaart(id) {
   const map = L.map(id, { scrollWheelZoom: false }).setView([52.1, 5.3], 7);
-  L.tileLayer(PDOK, { minZoom: 6, maxZoom: 19, attribution: 'Kaart: PDOK / Kadaster' }).addTo(map);
+  ondergrond(map);
   // De kaart verandert van maat met het venster, met het paneel API-verkeer en met de indeling (op een breed scherm
   // staat hij links vast in beeld, zie "kaart links" in style.css). Leaflet merkt alleen het venster op.
   // Staat de kaart vast in beeld, dan zoomt het muiswiel; in de schuivende pagina niet (dan schuift de pagina).
@@ -1337,7 +1357,7 @@ async function minuutplanKeten(code, cel) {
 // en toont wat daar nog niet staat. De uitkomst is lang (tientallen lagen), dus alleen de telling per groep staat
 // open; de lijst zelf zit onder een vouw.
 function blokAlleLagen(lat, lon) {
-  const b = blok('Alle kaartlagen van de RCE op dit punt', 'services.rce.geovoorziening.nl: 348 lagen via WFS, de rest via WMS GetFeatureInfo; 8 afgeschermde lagen overgeslagen', true);
+  const b = blok('Alle kaartlagen van de RCE op dit punt', 'services.rce.geovoorziening.nl: 341 lagen via WFS, de andere 148 via WMS GetFeatureInfo; 8 afgeschermde lagen overgeslagen', true);
   const knop = el('button', 'knop', 'Doorzoek alle 497 kaartlagen op dit punt');
   knop.type = 'button';
   const stand = el('span', 'voortgang');
@@ -1345,7 +1365,8 @@ function blokAlleLagen(lat, lon) {
   const vouw = el('details', 'uitklap', samenvatting, tabel);
   vouw.hidden = true;
   b.inhoud.replaceChildren(
-    el('p', null, `Hierboven staan de ${SELECTIE.length} kaartlagen die voor deze pagina gekozen zijn. De RCE heeft er 497. De knop vraagt ze allemaal wat er op dit punt ligt, en toont de lagen met een antwoord die hierboven nog niet staan: wat de RCE over deze plek verder op de kaart heeft.`),
+    el('p', null, `Hierboven staan de ${SELECTIE.length} kaartlagen die voor deze pagina met de hand gekozen zijn, met per laag een leesbare regel. De RCE heeft er 497. De knop vraagt ze allemaal wat er op dit punt ligt, en toont de lagen met een antwoord die hierboven nog niet staan, met de velden zoals de laag ze geeft en de hele laag als bestand waar de kaartdienst dat toelaat: wat de RCE over deze plek verder op de kaart heeft. `,
+      link('#hulp=kaartlagen', 'Meer uitleg (Hulp, bijlage)')), // in een nieuw tabblad: de uitkomst blijft staan
     el('p', null, knop, ' ', stand), telling, vouw);
   const gekozen = new Set(SELECTIE.map(s => s.laag));
   knop.addEventListener('click', async () => {
@@ -1364,14 +1385,19 @@ function blokAlleLagen(lat, lon) {
         groep.aantal++;
         let na = groep.kop;
         while (na.nextSibling && !na.nextSibling.classList.contains('groep')) na = na.nextSibling;
-        na.after(el('tr', null, el('td', null, l.t || l.n, el('div', 'bronregel', `${l.n} · ${l.via}`)), el('td', null, kort(generiek(props[0]), 220))));
+        // Dezelfde links als bij de gekozen lagen: de hele laag als bestand, rechtstreeks uit de kaartdienst (WFS). Een
+        // laag zonder WFS bestaat alleen als kaartbeeld; daar staat dat bij, zodat duidelijk is waarom er geen link is.
+        const halen = l.w
+          ? el('div', 'bronregel laagdownload', 'hele laag: ', link(laagAls(GEO, l.n, 'csv'), 'CSV'), ' · ', link(laagAls(GEO, l.n, 'SHAPE-ZIP'), 'Shapefile'), ' · ', link(laagAls(GEO, l.n, 'application/json'), 'GeoJSON'))
+          : el('div', 'bronregel laagdownload', 'alleen als kaartbeeld (WMS): geen download');
+        na.after(el('tr', null, el('td', null, l.t || l.n, el('div', 'bronregel', `${l.n} · ${l.via}`), halen), el('td', null, kort(generiek(props[0]), 220))));
         vouw.hidden = false;
         samenvatting.textContent = `Toon de ${nl(met)} ${met === 1 ? 'laag' : 'lagen'} met iets op dit punt`;
         telling.textContent = `Per groep: ${[...perGroep].map(([g, x]) => `${g} ${nl(x.aantal)}`).join(' · ')}.`;
       }
       stand.textContent = `${n} gevraagd, ${met} met iets op het punt${fouten ? `, ${fouten} fouten` : ''}`;
     });
-    stand.textContent = `${info.gevraagd} lagen gevraagd in ${(Math.round((performance.now() - t0) / 100) / 10).toLocaleString('nl-NL')} s: ${met} met iets op het punt dat hierboven niet staat${al ? `, ${al} ${al === 1 ? 'staat' : 'staan'} hierboven al` : ''}${fouten ? `, ${fouten} fouten` : ''}; ${info.afgeschermd} afgeschermd.`;
+    stand.textContent = `${info.gevraagd} lagen gevraagd in ${(Math.round((performance.now() - t0) / 100) / 10).toLocaleString('nl-NL')} s: ${met} met iets op het punt dat hierboven niet staat${al ? `, ${al} van de ${SELECTIE.length} gekozen lagen ${al === 1 ? 'staat' : 'staan'} hierboven al` : ''}${fouten ? `, ${fouten} fouten` : ''}; ${info.afgeschermd} afgeschermd.`;
     if (!met) telling.textContent = 'Geen andere kaartlaag heeft iets op dit punt.';
     if (mislukt.length) b.inhoud.append(el('details', null, el('summary', 'bronregel', `${mislukt.length} lagen gaven een fout`), el('pre', 'bronregel', mislukt.sort().join('\n'))));
   });
@@ -1509,7 +1535,8 @@ function route() {
   if (scherm === 'plek' && /^-?[\d.]+,-?[\d.]+(,.+)?$/.test(waarde)) { const [lat, lon, ...naam] = waarde.split(','); return toonPlek(Number(lat), Number(lon), naam.join(',')); }
   if (scherm === 'voorbeelden') return toonVoorbeelden();
   if (scherm === 'dossier') return toonDossier($('scherm'), waarde);
-  if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); return; }
+  // #hulp=kaartlagen springt naar het onderdeel met id "hulp-kaartlagen" (de bijlage over de kaartlagen).
+  if (scherm === 'hulp') { $('scherm').replaceChildren($('t-hulp').content.cloneNode(true)); if (/^[a-z]+$/.test(waarde)) setTimeout(() => $(`hulp-${waarde}`)?.scrollIntoView({ block: 'start' }), 60); return; } // even wachten: bij het laden zet de browser eerst zelf de schuifstand
   if (scherm === 'api') return toonApi();
   // Vragen aan de kennisgraaf: vijf klare SPARQL-vragen die de zoekdienst niet kan beantwoorden (vragen.js).
   if (scherm === 'sparql') return toonSparql($('scherm'), waarde);
