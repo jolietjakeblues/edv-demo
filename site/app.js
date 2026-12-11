@@ -775,7 +775,7 @@ async function controleerHandle(handle, uit) {
   }
 }
 
-// Van CEO naar één document (projectie.js): wat in rce/cho over knopen verspreid staat, naast het ene document in de
+// Van CEO naar één document (projectie.js): wat in rce/cho over knopen (op het scherm: onderdelen) verspreid staat, naast het ene document in de
 // zoekprojectie. Voor de architecten in de zaal: waarom de zoekdienst niet rechtstreeks op rce/cho staat.
 async function blokProjectie(rm, kop) {
   const b = blok('Van CEO naar één document', 'hoe dit monument doorzoekbaar wordt: de kennisregistratie (rce/cho, gemodelleerd naar CEO) naast de zoekprojectie (Erfgoed-ceo)', true);
@@ -791,8 +791,9 @@ async function blokProjectie(rm, kop) {
     const metPad = r.velden.filter(v => v.pad);
     const ver = metPad.filter(v => v.stappen >= 2).length;
     const tegels = el('div', 'tegels',
-      tegel(nl(r.aantalKnopen), `knopen in rce/cho: het monument en ${nl(r.aantalKnopen - 1)} eromheen`, 'letop'),
-      tegel(`tot ${r.maxStappen}`, `stappen naar een waarde; ${nl(ver)} van de ${nl(r.velden.length)} velden komen van een andere knoop`, 'letop'),
+      // Op het scherm heet een knoop van de graaf een "onderdeel"; de eerste keer staat "knopen" er tussen haken achter.
+      tegel(nl(r.aantalKnopen), `losse onderdelen (knopen) in rce/cho: het monument en ${nl(r.aantalKnopen - 1)} eromheen`, 'letop'),
+      tegel(`tot ${r.maxStappen}`, `stappen naar een waarde; ${nl(ver)} van de ${nl(r.velden.length)} velden komen van een ander onderdeel`, 'letop'),
       tegel(`1 document`, `in de zoekprojectie, met ${nl(r.velden.length)} velden`),
       r.sdoVelden ? tegel(nl(r.sdoVelden.length), 'velden voor hetzelfde monument in de schema.org-index (Erfgoed-sdo-nl5)') : '');
     // Het voorbeeld in gewone woorden, met de waarden van dit monument.
@@ -801,7 +802,7 @@ async function blokProjectie(rm, kop) {
     const voorbeeld = f && w
       ? `Voor dit monument: “${f.waarden[0]}” staat bij een begrip (${padTekst(f.pad)}${f.viaLabel ? ' → label' : ''}) en “${w.waarden[0]}” bij een adres (${padTekst(w.pad)}). Een zoekdienst rechtstreeks op rce/cho heeft die twee woorden in twee verschillende documenten, en geen van beide is het monument zelf. In de projectie staan ze samen in één document, dus “${f.waarden[0].toLowerCase()} ${w.waarden[0]}” vindt het monument.`
       : '';
-    const uitleg = el('p', null, 'Een zoekdienst in de LDV maakt van elke knoop één document en legt geen verbanden tussen documenten. Wat niet in hetzelfde document staat, vind je niet samen. Daarom maakt een CONSTRUCT-vraag op rce/cho per erfgoedobject één plat document; daarop staat de zoekdienst. ', voorbeeld);
+    const uitleg = el('p', null, 'In rce/cho staat wat de RCE over een monument weet niet in één record, maar in losse onderdelen met elk een eigen URI: zoals de omschrijving, de functie, de geometrie en de koppeling met BAG en BRK. Een zoekdienst in de LDV maakt van elk onderdeel één document en legt geen verbanden tussen documenten. Wat niet in hetzelfde document staat, vind je niet samen. Daarom maakt een CONSTRUCT-vraag op rce/cho per erfgoedobject één plat document; daarop staat de zoekdienst. ', voorbeeld);
     const waarde = v => { const t = v.waarden.map(x => kort(x, 70)).join('; '); return /^https?:/.test(v.waarden[0]) ? el('code', null, t) : t; };
     const veldTabel = el('table', 'lagen projectie',
       el('thead', null, el('tr', null, el('th', null, 'Veld in het document'), el('th', null, 'Waarde'), el('th', null, 'Waar het in CEO staat'), el('th', null, 'Stappen'))),
@@ -819,7 +820,7 @@ async function blokProjectie(rm, kop) {
     const relaties = el('p', null, el('strong', null, 'Ook de relaties tussen erfgoedobjecten zijn doorzoekbaar. '), 'Ze gaan als veld mee in het document: bij welk complex een monument hoort, in welk onderzoeksgebied een vondstlocatie ligt, wat er in een terrein gevonden is. Daardoor is “wat ligt hierin?” één zoekvraag, van onderzoek tot vondst.');
     b.inhoud.replaceChildren(tegels, uitleg, relaties,
       el('details', 'uitklap', el('summary', null, `De ${nl(r.velden.length)} velden van het document, en waar elk in CEO vandaan komt`), veldTabel,
-        el('p', 'bronregel', `De knopen om het monument: ${r.soortenKnopen.join(', ')}. Stappen: het aantal eigenschappen van het monument naar de waarde, gemeten tot ${DIEPTE}. Het label van een begrip (functie, gemeente, status) staat in een thesaurus, één stap verder. De koppeling tussen veld en pad legt deze pagina zelf, op naam en waarde.`)),
+        el('p', 'bronregel', `De onderdelen om het monument: ${r.soortenKnopen.join(', ')}. Stappen: het aantal eigenschappen van het monument naar de waarde, gemeten tot ${DIEPTE}. Het label van een begrip (functie, gemeente, status) staat in een thesaurus, één stap verder. De koppeling tussen veld en pad legt deze pagina zelf, op naam en waarde.`)),
       el('details', 'uitklap', el('summary', null, `Wat niet meegaat: ${nl(r.weggelaten.length)} waarden blijven alleen in rce/cho`), wegTabel,
         el('p', 'bronregel', 'De projectie is een zoeksleutel, geen tweede bron: het document heeft de URI van het object, en wie doorklikt komt bij het volledige object in rce/cho. ',
           zaken ? `Ook de ${zaken === 1 ? 'zaak' : `${nl(zaken)} zaken`} bij dit monument ${zaken === 1 ? 'staat' : 'staan'} niet in het document; de demo haalt zaaknummers daarom met SPARQL op (zie “Rapporten, boeken en passages”).` : '')),

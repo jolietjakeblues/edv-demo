@@ -122,7 +122,7 @@ export function koppel(paden, doc) {
 export async function vanCeoNaarDocument(rm) {
   if (!/^\d+$/.test(String(rm))) throw new Error('geen rijksmonumentnummer');
   const [rijen, ceo] = await Promise.all([
-    sparql('Van CEO naar document: de knopen in rce/cho', 'rce/cho', padenQuery(rm)),
+    sparql('Van CEO naar document: de onderdelen (knopen) in rce/cho', 'rce/cho', padenQuery(rm)),
     elastic('Van CEO naar document: het document in Erfgoed-ceo', 'rce/erfgoed/services/Erfgoed-ceo', {
       size: 1, query: { bool: { filter: [{ term: { [`${CE}rijksmonumentnummer`]: String(rm) } }, { term: { [`${CE}klasse`]: `${CEO}Rijksmonument` } }] } },
     }),

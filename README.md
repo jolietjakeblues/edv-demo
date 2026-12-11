@@ -35,7 +35,7 @@ De online versie is intern en staat achter een inlog: hij gebruikt ook een inter
   (kernzone of bufferzone); een gezicht door een plaats, gemeente of provincie te typen. Heeft een plaats meer
   gezichten, dan staan ze samen op de kaart en kies je er daarna één.
 - **Rapporten lezen**: een archeologisch rapport opent bij DANS op de pagina waar het zoekwoord het vaakst staat.
-- **Van CEO naar één document**: per rijksmonument de knopen in de kennisregistratie (`rce/cho`) naast het ene document
+- **Van CEO naar één document**: per rijksmonument de losse onderdelen (knopen) in de kennisregistratie (`rce/cho`) naast het ene document
   in de zoekprojectie, met per veld het pad in CEO. Dat laat zien waarom de zoekdienst niet rechtstreeks op `rce/cho`
   staat.
 - **Vragen aan de kennisgraaf** (scherm SPARQL): vijf klare vragen die de zoekdienst niet kan beantwoorden, live uit
@@ -135,7 +135,7 @@ van de pagina, op `/ogc` en in het antwoord van `/api/plek` (`over.versie`). Wat
 versie voor de stuurgroep van 17 december 2026.
 
 Een nieuwe versie maken: het nummer en de datum in `site/versie.js` aanpassen, `CHANGELOG.md` aanvullen, committen,
-een tag zetten (`git tag -a v0.7.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
+een tag zetten (`git tag -a v0.8.0 -m "..."`) en de tag mee pushen (`git push --follow-tags`).
 
 ## Licentie
 
