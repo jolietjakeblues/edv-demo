@@ -39,6 +39,14 @@ tot vondst, de muurschilderingen eruit en duidelijker uitleg.
   luchtfoto is de actuele opname in hoge resolutie van Beeldmateriaal Nederland, via PDOK
   (`service.pdok.nl/hwh/luchtfotorgb`, CC BY 4.0), dezelfde dienst als de gewone kaart. De monumenten, de oude kaarten
   en de kaartlagen van de RCE liggen er gewoon overheen. De kaart op het scherm SPARQL heeft de knop niet.
+- **Kadastrale percelen, aan en uit te zetten**: linksonder in de kaart staat naast "Luchtfoto" de knop "Percelen";
+  standaard uit. Aan toont hij de perceelgrenzen van de Kadastrale kaart (PDOK, kaartbeeld; het Kadaster tekent ze
+  vanaf zoomniveau 17, anders zegt de knop "zoom in voor de grenzen"). Op het overzicht van een rijksmonument komen
+  daar paars de percelen van het monument zelf bij: de kennisregistratie noemt per monument de kadastrale aanduiding
+  (BRK-relatie: kadastrale gemeente, sectie, perceelnummer), en op die aanduiding geeft PDOK de vorm en de oppervlakte
+  (OGC API Features). Op de knop staat hoeveel van de percelen uit de RCE-data PDOK vond; de twee vragen staan in het
+  paneel API-verkeer. Bij de kerk van Elst: perceel Elst K 542, 3.880 m². 67.451 van de 67.501 rijksmonumenten hebben
+  minstens één perceel in de RCE-data (gemeten op 11 december). Vraag van Ruben Schalk.
 - **Toon wat erin ligt** (van onderzoek tot vondst): bij een onderzoeksgebied, archeologisch terrein of vondstlocatie
   waar iets in ligt, staat een link naar de doorzoeker (de zoekdemo op Erfgoed-ceo), die alles erin toont op alle
   niveaus: vondstlocaties, complexen, grondsporen en vondsten. Op vier plekken: in het blok "In de buurt" (een lijst
@@ -65,6 +73,11 @@ tot vondst, de muurschilderingen eruit en duidelijker uitleg.
   API-verkeer heet een knoop van de graaf nu een onderdeel; de eerste keer staat "knopen" er tussen haken achter. De
   uitleg begint met wat die onderdelen zijn: de omschrijving, de functie, de geometrie, de koppeling met BAG en BRK,
   elk met een eigen URI. In de code en de technische README blijft het "knoop".
+- **Lagenlijst op de kaart inklapbaar**: de lijst rechtsboven op de kaart van het overzicht (de soorten in de buurt,
+  met vinkjes) stond op een brede kaart vast open en nam veel ruimte in. Hij staat bij het openen nog steeds open,
+  zodat de kleuren te zien zijn, en klapt in tot een knopje bij een klik op de kaart, op een vlak of op een punt, of
+  als de muis de lijst verlaat. Met de muis over het knopje klapt hij weer uit. Op een smalle kaart (onder 560
+  pixels) begint hij ingeklapt, zoals voorheen. Vraag van Ruben Schalk op 11 december.
 
 ## [0.7.0] - 2026-12-08
 

@@ -661,6 +661,28 @@ Content-Security-Policy van de Worker liet `service.pdok.nl` al toe voor afbeeld
 kaart van het scherm SPARQL (`vragen.js`) maakt zijn eigen kaart en heeft de knop niet. Getest bij Elst: 9 tegels van
 de luchtfoto geladen op het overzicht, terugwisselen op het zoekscherm.
 
+## Kadastrale percelen (`percelenknop` en `percelenVan` in `app.js`, 11 december)
+
+De knop "Percelen" staat linksonder in elke kaart, naast "Luchtfoto", en staat bij elke nieuwe kaart uit. Twee delen:
+
+- **De perceelgrenzen**: de laag `Kadastralekaart` van de WMS van PDOK
+  (`service.pdok.nl/kadaster/kadastralekaart/wms/v5_0`). De dienst tekent pas vanaf schaal 1:6.000; de laag heeft
+  daarom `minZoom` 17 en de knop zegt bij minder "zoom in voor de grenzen".
+- **De percelen van het monument** (alleen op het overzicht van een rijksmonument; `toonObject` zet
+  `map.eigenPercelen`). Eerst SPARQL op `rce/cho`: `ceo:heeftBasisregistratieRelatie/ceo:heeftBRKRelatie` geeft per
+  perceel `gemeentecode` (de kadastrale gemeentecode), `sectie` en `perceelnummer`; een vorm staat er niet. Dan per
+  perceel één vraag aan de OGC API van PDOK
+  (`api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/collections/perceel/items` met `kadastrale_gemeente_code`,
+  `sectie` en `perceelnummer`), hoogstens 40 (`MAX_PERCELEN`). De vraag gaat pas uit als de knop aangezet wordt; de
+  kaart zoomt dan naar de percelen. Een perceel dat PDOK niet (meer) kent, telt niet mee in "x van y" op de knop.
+
+Beide diensten staan aanroepen vanuit de browser toe, en de Content-Security-Policy van de Worker liet
+`service.pdok.nl` (beeld) en `api.pdok.nl` (data) al toe. Getest op 11 december: Elst K 542 (RM 14948), Bloemendaal
+H 344 (RM 511110), Nijmegen C, vijf percelen (RM 31192), Dordrecht F 2506 (RM 13417): steeds alle percelen gevonden.
+Niet gebouwd: de Kadaster-kennisgraaf (KKG) kent bij perceel Elst K 542 drie publiekrechtelijke beperkingen met de
+grondslag "Erfgoedwet: afschrift inschrijving monument in rijksmonumentenregister"; dat is het spiegelbeeld van de
+registratie van de RCE. Of de browser die SPARQL-ingang direct mag aanroepen, is niet vastgesteld.
+
 ## Toon meer in een zoekkolom (`zoekBron` in `app.js`, `vraagVan` in `api.js`, 10 december)
 
 Een kolom toont eerst zes treffers. Onderaan staat "Toon de volgende 10" (`MEER`), met hoeveel van het totaal er staan.
