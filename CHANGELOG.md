@@ -39,6 +39,14 @@ tot vondst, de muurschilderingen eruit en duidelijker uitleg.
   luchtfoto is de actuele opname in hoge resolutie van Beeldmateriaal Nederland, via PDOK
   (`service.pdok.nl/hwh/luchtfotorgb`, CC BY 4.0), dezelfde dienst als de gewone kaart. De monumenten, de oude kaarten
   en de kaartlagen van de RCE liggen er gewoon overheen. De kaart op het scherm SPARQL heeft de knop niet.
+- **Kadastrale percelen, aan en uit te zetten**: linksonder in de kaart staat naast "Luchtfoto" de knop "Percelen";
+  standaard uit. Aan toont hij de perceelgrenzen van de Kadastrale kaart (PDOK, kaartbeeld; het Kadaster tekent ze
+  vanaf zoomniveau 17, anders zegt de knop "zoom in voor de grenzen"). Op het overzicht van een rijksmonument komen
+  daar paars de percelen van het monument zelf bij: de kennisregistratie noemt per monument de kadastrale aanduiding
+  (BRK-relatie: kadastrale gemeente, sectie, perceelnummer), en op die aanduiding geeft PDOK de vorm en de oppervlakte
+  (OGC API Features). Op de knop staat hoeveel van de percelen uit de RCE-data PDOK vond; de twee vragen staan in het
+  paneel API-verkeer. Bij de kerk van Elst: perceel Elst K 542, 3.880 m². 67.451 van de 67.501 rijksmonumenten hebben
+  minstens één perceel in de RCE-data (gemeten op 11 december). Vraag van Ruben Schalk.
 - **Toon wat erin ligt** (van onderzoek tot vondst): bij een onderzoeksgebied, archeologisch terrein of vondstlocatie
   waar iets in ligt, staat een link naar de doorzoeker (de zoekdemo op Erfgoed-ceo), die alles erin toont op alle
   niveaus: vondstlocaties, complexen, grondsporen en vondsten. Op vier plekken: in het blok "In de buurt" (een lijst

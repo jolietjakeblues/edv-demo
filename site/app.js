@@ -139,13 +139,81 @@ function ondergrond(map) {
     knop.title = metFoto ? 'Terug naar de kaart (BRT-achtergrondkaart, PDOK)' : 'Toon de luchtfoto als ondergrond (PDOK, Beeldmateriaal Nederland)';
   };
   knop.addEventListener('click', () => { metFoto = !metFoto; zet(); });
-  const Wissel = L.Control.extend({ onAdd() { L.DomEvent.disableClickPropagation(knop); return knop; } });
-  new Wissel({ position: 'bottomleft' }).addTo(map);
   zet();
+  return knop;
 }
+
+// Kadastrale percelen, aan en uit te zetten met de knop Percelen (linksonder, naast Luchtfoto); standaard uit.
+//   1. De perceelgrenzen van de Kadastrale kaart, als kaartbeeld van PDOK (WMS). Het Kadaster tekent ze pas vanaf
+//      schaal 1:6.000, dus vanaf zoomniveau 17.
+//   2. Op het overzicht van een rijksmonument: de percelen van het monument zelf. De kennisregistratie (rce/cho) noemt
+//      per monument de kadastrale aanduiding (BRK-relatie: kadastrale gemeente, sectie, perceelnummer) en geen vorm;
+//      de vorm komt op die aanduiding van PDOK (OGC API Features, Kadastrale kaart). toonObject zet daarvoor
+//      map.eigenPercelen.
+const KADASTER_WMS = 'https://service.pdok.nl/kadaster/kadastralekaart/wms/v5_0';
+const KADASTER_OGC = 'https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1';
+const PERCEEL_ZOOM = 17, MAX_PERCELEN = 40;
+function percelenknop(map) {
+  const grenzen = L.tileLayer.wms(KADASTER_WMS, { layers: 'Kadastralekaart', styles: '', format: 'image/png', transparent: true, minZoom: PERCEEL_ZOOM, maxZoom: 19, zIndex: 4, attribution: 'Percelen: Kadaster / PDOK' });
+  const knop = el('button', 'knop ondergrond');
+  knop.type = 'button';
+  let aan = false, eigen = null, melding = '';
+  const zet = () => {
+    knop.classList.toggle('vol', aan);
+    knop.textContent = !aan ? 'Percelen' : map.getZoom() < PERCEEL_ZOOM ? 'Percelen: zoom in voor de grenzen' : melding || 'Percelen';
+    knop.title = aan ? `Zet de kadastrale percelen uit.${map.eigenPercelen ? ' Paars: de percelen die de RCE bij dit monument noemt, met de vorm van PDOK.' : ''}` : 'Toon de kadastrale percelen (Kadastrale kaart, PDOK)';
+  };
+  knop.addEventListener('click', async () => {
+    aan = !aan; melding = '';
+    if (!aan) { map.removeLayer(grenzen); (await eigen)?.laag.remove(); return zet(); }
+    grenzen.addTo(map);
+    if (!map.eigenPercelen) return zet();
+    melding = 'Percelen ophalen…'; zet();
+    eigen ??= map.eigenPercelen().catch(e => ({ laag: L.featureGroup(), fout: e.message }));
+    const uit = await eigen;
+    if (!aan) return; // intussen weer uitgezet
+    uit.laag.addTo(map);
+    if (uit.laag.getLayers().length) map.fitBounds(uit.laag.getBounds().pad(0.4), { maxZoom: 18 });
+    melding = uit.fout ? `Percelen: ${uit.fout}` : uit.tekst ?? '';
+    zet();
+  });
+  map.on('zoomend', zet);
+  zet();
+  return knop;
+}
+
+// De percelen van één rijksmonument: de aanduidingen uit rce/cho, de vorm van PDOK. Geeft de kaartlaag en een regel
+// voor op de knop.
+async function percelenVan(rm) {
+  const rijen = await sparql(`Percelen van rijksmonument ${rm} (BRK-relatie in rce/cho)`, 'rce/cho', `${CEO}SELECT DISTINCT ?code ?gemeente ?sectie ?nummer WHERE {
+  ?rm ceo:rijksmonumentnummer "${rm}" ; ceo:heeftBasisregistratieRelatie/ceo:heeftBRKRelatie ?brk .
+  ?brk ceo:gemeentecode ?code ; ceo:sectie ?sectie ; ceo:perceelnummer ?nummer .
+  OPTIONAL { ?brk ceo:gemeentenaam ?gemeente }
+} ORDER BY ?gemeente ?sectie ?nummer LIMIT 200`);
+  const laag = L.featureGroup();
+  if (!rijen.length) return { laag, tekst: 'Percelen (monument: geen in de RCE-data)' };
+  let gevonden = 0;
+  await Promise.all(rijen.slice(0, MAX_PERCELEN).map(async r => {
+    const naam = `${r.gemeente ?? r.code} ${r.sectie} ${r.nummer}`;
+    const q = new URLSearchParams({ f: 'json', limit: '5', kadastrale_gemeente_code: r.code, sectie: r.sectie, perceelnummer: r.nummer });
+    const d = await call({ bron: `Perceel ${naam}: de vorm (PDOK, Kadastrale kaart)`, soort: 'OGC', url: `${KADASTER_OGC}/collections/perceel/items?${q}`, accept: 'application/geo+json', tel: j => j.features?.length }).catch(() => null);
+    for (const f of d?.features ?? []) {
+      gevonden++;
+      L.geoJSON(f.geometry, { style: { color: '#b3005e', weight: 3, fillOpacity: 0.12 } }).bindPopup(el('div', null,
+        el('strong', null, `Perceel ${naam}`), el('br'), `${nl(f.properties.kadastrale_grootte_waarde)} m²`, el('br'),
+        el('span', 'bronregel', 'aanduiding uit de kennisregistratie (BRK-relatie), vorm van PDOK (Kadastrale kaart)'))).addTo(laag);
+    }
+  }));
+  // Kort houden: de knop staat in de kaart. "1 van 1": zoveel percelen uit de RCE-data vond PDOK.
+  const rest = rijen.length > MAX_PERCELEN ? `, eerste ${MAX_PERCELEN} gevraagd` : '';
+  return { laag, tekst: `Percelen (monument: ${nl(gevonden)} van ${nl(rijen.length)}${rest})` };
+}
+
 function maakKaart(id) {
   const map = L.map(id, { scrollWheelZoom: false }).setView([52.1, 5.3], 7);
-  ondergrond(map);
+  const knoppen = el('div', 'kaartknoppen', ondergrond(map), percelenknop(map));
+  const Knoppen = L.Control.extend({ onAdd() { L.DomEvent.disableClickPropagation(knoppen); return knoppen; } });
+  new Knoppen({ position: 'bottomleft' }).addTo(map);
   // De kaart verandert van maat met het venster, met het paneel API-verkeer en met de indeling (op een breed scherm
   // staat hij links vast in beeld, zie "kaart links" in style.css). Leaflet merkt alleen het venster op.
   // Staat de kaart vast in beeld, dan zoomt het muiswiel; in de schuivende pagina niet (dan schuift de pagina).
@@ -669,6 +737,7 @@ async function toonObject(rm) {
   const map = maakKaart('objectkaart');
   const laag = L.featureGroup().addTo(map);
   kiesbalk(map);
+  map.eigenPercelen = () => percelenVan(rm); // voor de knop Percelen: pas ophalen als hij aangezet wordt
 
   const rijen = await sparql('Register (rce/cho)', 'rce/cho', `${CEO}SELECT DISTINCT ?rm ?naam ?adres ?plaats ?wkt ?omschrijving ?datum ?status WHERE {
   ?rm ceo:rijksmonumentnummer "${rm}" .
