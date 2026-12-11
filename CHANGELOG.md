@@ -73,6 +73,11 @@ tot vondst, de muurschilderingen eruit en duidelijker uitleg.
   API-verkeer heet een knoop van de graaf nu een onderdeel; de eerste keer staat "knopen" er tussen haken achter. De
   uitleg begint met wat die onderdelen zijn: de omschrijving, de functie, de geometrie, de koppeling met BAG en BRK,
   elk met een eigen URI. In de code en de technische README blijft het "knoop".
+- **Lagenlijst op de kaart inklapbaar**: de lijst rechtsboven op de kaart van het overzicht (de soorten in de buurt,
+  met vinkjes) stond op een brede kaart vast open en nam veel ruimte in. Hij staat bij het openen nog steeds open,
+  zodat de kleuren te zien zijn, en klapt in tot een knopje bij een klik op de kaart, op een vlak of op een punt, of
+  als de muis de lijst verlaat. Met de muis over het knopje klapt hij weer uit. Op een smalle kaart (onder 560
+  pixels) begint hij ingeklapt, zoals voorheen. Vraag van Ruben Schalk op 11 december.
 
 ## [0.7.0] - 2026-12-08
 

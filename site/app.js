@@ -1366,8 +1366,14 @@ function tekenBuurt(map, vb, lagen) {
     L.circleMarker([geom.point.lat, geom.point.lon], { renderer: canvas, radius: 5, color: '#fff', weight: 1, fillColor: l.kleur, fillOpacity: 0.95, bubblingMouseEvents: false }).bindPopup(popup(bron, h)).addTo(g);
   }
   if (!groepen.length) return;
-  const ctl = L.control.layers(null, null, { collapsed: map.getSize().x < 560, position: 'topright' }).addTo(map);
+  // Inklapbaar: de lijst klapt in tot een knopje bij een klik op de kaart of als de muis de lijst verlaat, en weer
+  // uit als de muis eroverheen gaat. Op een brede kaart staat hij bij het openen uit, zodat de kleuren te zien zijn.
+  // Een klik op een vlak of punt bereikt de kaart niet (bubblingMouseEvents: false); daarom ook inklappen bij een popup.
+  const breed = map.getSize().x >= 560;
+  const ctl = L.control.layers(null, null, { collapsed: true, position: 'topright' }).addTo(map);
   for (const [naam, l, g] of groepen) ctl.addOverlay(g, `<span class="laagkleur" style="border-color:${l.kleur};background:${l.achter ? 'transparent' : l.kleur}"></span>${esc(naam)} (${nl(l.items.length)})`);
+  if (breed) ctl.expand();
+  map.on('popupopen', ctl.collapse, ctl);
 }
 
 async function blokLagen(lat, lon, map) {
