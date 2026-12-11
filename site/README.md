@@ -358,6 +358,8 @@ Drie aanroepen, alle drie in het paneel API-verkeer:
 | Elastic `Erfgoed-ceo` | het ene document van dit monument in de zoekprojectie |
 | Elastic `Erfgoed-sdo-nl5` | hetzelfde object in de schema.org-index, voor de vergelijking; lukt die vraag niet, dan valt alleen de vergelijking weg |
 
+- **Woordkeus**: op het scherm heet een knoop van de graaf sinds 11 december een "onderdeel" (de eerste keer met
+  "knopen" tussen haken); in de code en in deze README blijft het "knoop".
 - **Tegels**: het aantal knopen in `rce/cho`, het grootste aantal stappen naar een waarde, het aantal velden in het
   document en in schema.org.
 - **De velden van het document**, met per veld het pad in CEO en het aantal stappen. De koppeling legt de pagina zelf

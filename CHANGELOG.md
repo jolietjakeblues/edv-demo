@@ -11,7 +11,10 @@ De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/): Nieu
 
 ## [Nog niet uitgebracht]
 
-Na het doorlopen van de demo met Ruben Schalk op 10 december.
+## [0.8.0] - 2026-12-11
+
+De punten uit het doorlopen van de demo met Ruben Schalk op 10 december: bladeren in de zoekkolommen, van onderzoek
+tot vondst, de muurschilderingen eruit en duidelijker uitleg.
 
 ### Nieuw
 
@@ -43,6 +46,10 @@ Na het doorlopen van de demo met Ruben Schalk op 10 december.
   doet.
 - **Van CEO naar één document**: een zin erbij dat ook de relaties tussen erfgoedobjecten doorzoekbaar zijn (complex,
   onderzoeksgebied, wat er in een terrein ligt), omdat ze als veld in het document staan.
+- **"Onderdelen" in plaats van "knopen"**: in het blok Van CEO naar één document, in de Hulp en in het paneel
+  API-verkeer heet een knoop van de graaf nu een onderdeel; de eerste keer staat "knopen" er tussen haken achter. De
+  uitleg begint met wat die onderdelen zijn: de omschrijving, de functie, de geometrie, de koppeling met BAG en BRK,
+  elk met een eigen URI. In de code en de technische README blijft het "knoop".
 
 ## [0.7.0] - 2026-12-08
 
@@ -259,7 +266,8 @@ De eerste versie in deze repository.
 - De zoekprojecties voor de AKB, de bibliotheek en de beeldbank (`elastic/`) en de inventaris van de geodiensten
   (`geodiensten/`).
 
-[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.7.0...HEAD
+[Nog niet uitgebracht]: https://github.com/jolietjakeblues/edv-demo/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/jolietjakeblues/edv-demo/compare/v0.4.0...v0.5.0
