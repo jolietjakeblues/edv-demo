@@ -24,6 +24,21 @@ tot vondst, de muurschilderingen eruit en duidelijker uitleg.
   omdat de knop dezelfde vraag herhaalt vanaf de volgende treffer (`from`): `elastic` in `site/api.js` onthoudt bij
   elk antwoord de vraag (`vraagVan`). De grens is die van de zoekdienst: de eerste 10.000 treffers van een vraag.
   Aanleiding: je zag maar een deel van de treffers en kon niet verder.
+- **Hulp, bijlage over de 497 kaartlagen van de RCE** (`#hulp=kaartlagen`): waar de lagen vandaan komen, wat erin
+  zit, wat de knop "Doorzoek alle 497 kaartlagen" doet, hoe je het gebruikt, een voorbeeld bij de kerk van Elst en
+  vragen en antwoorden. Daarin ook waarom 27 lagen een leesbare regel hebben en de rest niet: die 27 zijn voor de demo
+  met de hand gekozen en opgemaakt; het verschil zit in de demo en niet in de data. Het blok zelf zegt dat nu ook, heeft
+  een link naar de bijlage, en meldt na afloop "27 van de 27 gekozen lagen staan hierboven al".
+- **Alle kaartlagen: de hele laag als bestand.** In de lijst staat bij elke laag met WFS "hele laag: CSV · Shapefile ·
+  GeoJSON", net als bij de 27 gekozen lagen. Bij een laag die alleen als kaartbeeld bestaat (WMS) staat dat erbij.
+  Van de 489 gevraagde lagen hebben er 341 WFS en 148 alleen WMS; de bronregel van het blok noemde 348, met zeven
+  afgeschermde lagen meegeteld. Aanleiding: het was niet duidelijk waarom je bij de ene laag kon klikken en bij de
+  andere niet.
+- **Luchtfoto als ondergrond**: linksonder in de kaart van het zoekscherm en van het overzicht staat de knop
+  "Luchtfoto"; een klik wisselt de ondergrond, de knop heet dan "Kaart". De keuze geldt ook voor de volgende kaart. De
+  luchtfoto is de actuele opname in hoge resolutie van Beeldmateriaal Nederland, via PDOK
+  (`service.pdok.nl/hwh/luchtfotorgb`, CC BY 4.0), dezelfde dienst als de gewone kaart. De monumenten, de oude kaarten
+  en de kaartlagen van de RCE liggen er gewoon overheen. De kaart op het scherm SPARQL heeft de knop niet.
 - **Toon wat erin ligt** (van onderzoek tot vondst): bij een onderzoeksgebied, archeologisch terrein of vondstlocatie
   waar iets in ligt, staat een link naar de doorzoeker (de zoekdemo op Erfgoed-ceo), die alles erin toont op alle
   niveaus: vondstlocaties, complexen, grondsporen en vondsten. Op vier plekken: in het blok "In de buurt" (een lijst

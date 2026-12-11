@@ -651,6 +651,16 @@ Gemeten bij `#plek=51.81669,4.67022` (Dordrecht, binnenstad): 476 rijksmonumente
 juridische status rijksmonument, grijs op de kaart), 93 onderzoeksgebieden, 21
 rapporten, 5 dierresten, 9 plantenresten en 2 gezichten op de kaart.
 
+## Luchtfoto als ondergrond (`ondergrond` in `app.js`, 11 december)
+
+`maakKaart` zet in elke kaart twee ondergronden klaar: de BRT-achtergrondkaart en de luchtfoto, beide WMTS-tegels van
+PDOK (`service.pdok.nl`). De luchtfoto is de laag `Actueel_orthoHR` van Beeldmateriaal Nederland (CC BY 4.0; de
+bronvermelding staat rechtsonder in de kaart). Een knop linksonder wisselt; `metFoto` onthoudt de keuze tot de pagina
+herladen wordt. De tegels gaan met `bringToBack` onder de oude kaarten (Allmaps) en de WMS-lagen van de RCE. De
+Content-Security-Policy van de Worker liet `service.pdok.nl` al toe voor afbeeldingen, dus daar verandert niets. De
+kaart van het scherm SPARQL (`vragen.js`) maakt zijn eigen kaart en heeft de knop niet. Getest bij Elst: 9 tegels van
+de luchtfoto geladen op het overzicht, terugwisselen op het zoekscherm.
+
 ## Toon meer in een zoekkolom (`zoekBron` in `app.js`, `vraagVan` in `api.js`, 10 december)
 
 Een kolom toont eerst zes treffers. Onderaan staat "Toon de volgende 10" (`MEER`), met hoeveel van het totaal er staan.
@@ -926,6 +936,16 @@ veld staan, en in de bibliotheek staat "tempel" in de samenvatting en "Elst" in 
 - Alle kaartlagen: 489 bevraagd in ongeveer 45 s (6 tegelijk), 70 met iets op het punt, 1 fout (een Saba-laag), 8 afgeschermd.
   Sinds 10 december staat de lijst onder een vouw, zonder de 27 lagen die al in "Kaartlagen op dit punt" staan; open
   staat alleen de telling per groep (bij Elst op 10 december: 54 in de lijst, 27 al erboven, 68 s).
+  Sinds 11 december staat de uitleg in de Hulp, als bijlage (`#hulp=kaartlagen`, `h2#hulp-kaartlagen` in `index.html`;
+  `route` in `app.js` springt naar `hulp-<waarde>`). Alleen voor `SELECTIE` is een leesbare regel gemaakt (en soms
+  een link naar het document). De downloadlinks (`laagAls`) staan sinds 11 december ook in de lijst van alle lagen,
+  bij elke laag met WFS (`l.w` in `lagen.json`); bij een laag zonder WFS staat "alleen als kaartbeeld (WMS)". Van de
+  489 gevraagde lagen hebben er 341 WFS en 148 alleen WMS. Getest bij Elst op 11 december: 54 lagen in de lijst, 49 met
+  de drie links en 5 alleen kaartbeeld. Bronfout: `kloosterkaart:kloosterkaart_kapittels` geeft als GeoJSON voor de
+  hele laag HTTP 400 (`ArrayIndexOutOfBoundsException` in de GeoServer; met `count=1` gaat het goed), CSV en Shapefile
+  werken. De links zijn niet per laag nagelopen. Een link naar het kaartbeeld zelf (WMS GetMap) is
+  geprobeerd en weggelaten: `misc:KLDkaart` gaf een foutmelding in plaats van een beeld. De 348 die eerder in de bronregel stond, telde 7
+  afgeschermde lagen mee.
 
 ## Bekende punten
 

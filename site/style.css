@@ -32,6 +32,10 @@ main { padding: 16px 20px 40px; min-width: 0; }
 .hulp { background: var(--wit); border: 1px solid var(--lijn); border-radius: 4px; padding: 14px 20px; max-width: 90ch; }
 .hulp h1 { font-size: 26px; margin-bottom: 6px; }
 .hulp h2 { font-size: 18px; margin-top: 18px; }
+.hulp h2[id] { scroll-margin-top: 70px; } /* onder de vaste kopregel uitkomen bij #hulp=kaartlagen */
+@media (max-width: 900px) { .hulp h2[id] { scroll-margin-top: 170px; } } /* smal scherm: de kopregel loopt over meer regels */
+.hulp h3 { font-size: 15px; margin-top: 14px; }
+.hulp table.lagen { margin: 8px 0; font-size: 14px; }
 .hulp li { margin: 6px 0; }
 .hulp code { background: var(--vlak); padding: 0 4px; border-radius: 3px; }
 
@@ -385,6 +389,7 @@ button.downloadknop:disabled { opacity: .5; cursor: default; }
 .sparql .vraagknoppen .nr { font-weight: 700; }
 .sparql .plekform label { display: flex; gap: 8px; align-items: center; flex: 1 1 260px; max-width: 480px; }
 button.knop.vol { background: var(--accent); color: #fff; }
+button.knop.ondergrond { padding: 4px 10px; font-size: 13px; font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); } /* wissel kaart/luchtfoto, linksonder in de kaart */
 .sparql textarea.query { display: block; width: 100%; margin: 8px 0; padding: 8px; font: 13px/1.45 ui-monospace, Consolas, monospace; border: 1px solid var(--lijn); border-radius: 4px; background: var(--vlak); white-space: pre; overflow: auto; resize: vertical; }
 .sparql .uitkomst-vak { margin-top: 14px; border-top: 1px solid var(--lijn); padding-top: 10px; min-height: 120px; }
 .sparql .uitkomst-vak .kaart { margin: 10px 0; height: 340px; }
